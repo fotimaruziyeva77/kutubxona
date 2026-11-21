@@ -348,7 +348,7 @@ export default async function HomePage({
         <div aria-hidden="true" className="hero-orb hero-orb-a" />
         <div aria-hidden="true" className="hero-orb hero-orb-b" />
         <div className="relative mx-auto max-w-7xl px-4 pb-24 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-28">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
             {/* Chap: matn + qidiruv */}
             <div className="hero-enter">
               <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-700 shadow-sm">
@@ -356,7 +356,7 @@ export default async function HomePage({
                 {t("hero.badge")}
               </span>
 
-              <h1 className="mt-6 text-4xl font-bold leading-[1.1] text-slate-900 sm:text-5xl lg:text-[3.5rem]">
+              <h1 className="mt-6 break-words text-[2rem] font-bold leading-[1.1] text-slate-900 min-[400px]:text-4xl sm:text-5xl lg:text-[3.5rem]">
                 <span className="sr-only">SIFAT LIBRARY — </span>
                 {tv("heroTop")}
                 <br />

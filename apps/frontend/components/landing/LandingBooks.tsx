@@ -83,9 +83,9 @@ export function LandingBooks({
               setOpen(b);
             }}
             aria-haspopup="dialog"
-            className="book-card group flex w-[44%] shrink-0 snap-start flex-col rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:w-auto"
+            className="book-card group flex w-[62%] shrink-0 snap-start min-[480px]:w-[44%] flex-col rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:w-auto"
           >
-            <div className="book-card-stage relative w-full rounded-2xl px-5 pb-5 pt-7">
+            <div className="book-card-stage relative w-full rounded-2xl px-4 pb-4 pt-8">
               <span
                 className={`absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold shadow-sm ${
                   b.availableCount > 0 ? "bg-white text-green-700" : "bg-white/80 text-slate-500"
@@ -97,7 +97,7 @@ export function LandingBooks({
                 />
                 {b.availableCount > 0 ? availableText(b.availableCount) : labels.unavailable}
               </span>
-              <div className="book-card-cover mx-auto w-full max-w-[8.5rem]">
+              <div className="book-card-cover mx-auto w-full max-w-[11rem]">
                 <BookCover size="md" title={b.title} author={b.author} genre={b.genre} coverUrl={coverUrl(b)} />
               </div>
             </div>
