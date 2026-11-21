@@ -63,10 +63,8 @@ export function LandingBooks({
   }, [open]);
 
   const availableText = (n: number) => labels.available.replace("{count}", String(n));
-  const reserveHref = (b: LandingBookItem) =>
-    b.library?.code
-      ? `/${locale}/library/${encodeURIComponent(b.library.code)}?book=${encodeURIComponent(b.id)}`
-      : `/${locale}/book/${encodeURIComponent(b.id)}`;
+  // Bron — kitob sahifasida (kirish/ro'yxat oynasi, qaysi kutubxonada bor).
+  const reserveHref = (b: LandingBookItem) => `/${locale}/book/${encodeURIComponent(b.id)}`;
 
   return (
     <>
@@ -181,12 +179,6 @@ export function LandingBooks({
                   >
                     <Icon.bookmark aria-hidden="true" size={ICON_SIZE.sm} />
                     {labels.reserve}
-                  </Link>
-                  <Link
-                    href={`/${locale}/book/${encodeURIComponent(open.id)}`}
-                    className="inline-flex h-11 items-center justify-center rounded-xl border border-line px-5 text-sm font-semibold text-slate-700 hover:bg-surface-muted"
-                  >
-                    {labels.details}
                   </Link>
                 </div>
                 <p className="mt-3 text-xs text-slate-400">{labels.hint}</p>

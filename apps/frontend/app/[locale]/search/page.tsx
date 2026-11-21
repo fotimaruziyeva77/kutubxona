@@ -34,9 +34,10 @@ function libraryHref(locale: string, book: Book): string | null {
   // kartasi sifatida ko'rsatadi. Usiz kitobxon bosgan kitobini kutubxonaning
   // 50 talik katalogidan qaytadan qidirishi kerak edi (u yerda bo'lmasligi ham
   // mumkin edi).
-  return codeOrId
-    ? `/${locale}/library/${encodeURIComponent(codeOrId)}?book=${encodeURIComponent(book.id)}`
-    : null;
+  // Kitob kartasi endi kitobning o'z sahifasiga olib boradi (muqova, qaysi
+  // kutubxonalarda bor, bron, izohlar). Kutubxona sahifasi faqat zaxira.
+  if (book.id) return `/${locale}/book/${encodeURIComponent(book.id)}`;
+  return codeOrId ? `/${locale}/library/${encodeURIComponent(codeOrId)}` : null;
 }
 
 /**
