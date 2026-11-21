@@ -63,12 +63,34 @@ export class SmsService {
     this.logger.debug(`OTP queue ga qo'shildi: ${phone}`);
   }
 
+  /**
+   * Bildirishnoma SMS — asosiy amalni (bron, qaytarish...) HECH QACHON
+   * to'xtatmaydi. Redis/navbat javob bermasa `queue.add` cheksiz kutib qolardi
+   * va kitobxonning "Bron qilinmoqda..." tugmasi abadiy aylanardi, garchi bron
+   * bazaga allaqachon yozilgan bo'lsa ham. Endi 3 soniyadan keyin voz kechiladi
+   * va xato faqat logga yoziladi.
+   */
   async sendNotification(phone: string, message: string, userId?: string): Promise<void> {
-    await this.notificationQueue.add("notification-sms", {
+    const add = this.notificationQueue.add("notification-sms", {
       type: "sms",
       phone,
       message,
       userId
     } satisfies NotificationJobData);
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), 3000);
+    });
+    try {
+      const res = await Promise.race([add, timeout]);
+      if (res === "timeout") {
+        this.logger.warn(`Bildirishnoma navbatga 3 s ichida qo'shilmadi (Redis?): ${phone}`);
+        add.catch((e) => this.logger.warn(`Bildirishnoma navbati xatosi: ${String(e)}`));
+      }
+    } catch (e) {
+      this.logger.warn(`Bildirishnoma navbatga qo'shilmadi: ${String(e)}`);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 }

@@ -113,7 +113,7 @@ export const reserveBook = (bookId: string) =>
       bookId: string;
       /** 24 soatlik tasdiq muddati (server hisoblaydi) — «keyingi qadam» oynasida ko'rsatiladi. */
       reservationExpiresAt?: string | null;
-    }>("/transactions/reserve", { bookId })
+    }>("/transactions/reserve", { bookId }, { timeout: 20_000 }) // tugma abadiy aylanmasin
     .then((r) => r.data);
 
 export const createLibrary = (dto: CreateLibraryDto) =>
