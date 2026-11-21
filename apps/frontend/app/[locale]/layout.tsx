@@ -16,6 +16,7 @@ import {
 } from "@/components/offline/LiteModeBanner";
 import "@/app/globals.css";
 import { SITE_URL } from "@/lib/site";
+import { SiteLoader, SITE_LOADER_HEAD_SCRIPT } from "@/components/brand/SiteLoader";
 
 /**
  * Inter — loyihaning asosiy matn shrifti.
@@ -154,6 +155,8 @@ export default async function LocaleLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         {/* No-flash tema: paint'dan oldin .dark ni o'rnatadi (saqlangan tanlov
             yoki tizim sozlamasi bo'yicha) — sahifa miltillamaydi. */}
+        {/* Splash yuklagich: seansda ikkinchi marta ko'rsatilmaydi (paint'dan oldin). */}
+        <script dangerouslySetInnerHTML={{ __html: SITE_LOADER_HEAD_SCRIPT }} />
         <script
           dangerouslySetInnerHTML={{
             __html:
@@ -162,6 +165,7 @@ export default async function LocaleLayout({
         />
       </head>
       <body>
+        <SiteLoader />
         <NextIntlClientProvider messages={messages} timeZone="Asia/Tashkent">
           <SkipNavLink />
           <TopLoader />
