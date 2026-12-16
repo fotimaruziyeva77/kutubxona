@@ -44,7 +44,7 @@ export function contentBox(
   return box.w < w * 0.3 || box.h < h * 0.3 ? full : box;
 }
 
-export async function fileToCoverDataUrl(file: File): Promise<string> {
+export async function fileToCoverDataUrl(file: Blob): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {

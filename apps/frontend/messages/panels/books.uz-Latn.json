@@ -193,7 +193,9 @@
       "hint": "Shtrix-kodni ramka ichiga to'g'rilang",
       "close": "Yopish",
       "denied": "Kameraga ruxsat berilmadi. Brauzer sozlamalaridan ruxsat bering yoki ISBN'ni qo'lda kiriting.",
-      "unsupported": "Bu brauzerda kamera orqali skanerlash ishlamaydi — ISBN'ni qo'lda kiriting."
+      "unsupported": "Bu brauzerda kamera orqali skanerlash ishlamaydi — ISBN'ni qo'lda kiriting.",
+      "stopped": "Kamera to'xtab qoldi.",
+      "retry": "Qayta yoqish"
     },
     "bulkCovers": {
       "button": "Muqovalarni yuklash",
@@ -210,6 +212,40 @@
       "close": "Yopish",
       "duplicate": "Bu kitob boshqa rasmga tanlangan",
       "loadError": "Kitoblar ro'yxati yuklanmadi. Oynani yopib qayta oching."
+    },
+    "batchScan": {
+      "button": "Ketma-ket skanerlash",
+      "title": "Ketma-ket skanerlash",
+      "hint": "Kitoblarni shtrix-kodi bilan birin-ketin ko'rsating. Bir xil kitob ko'p bo'lsa, + tugmasini bosing.",
+      "restored": "Oldingi ro'yxat tiklandi: {count} ta kitob. Davom etishingiz mumkin.",
+      "notBook": "Bu kitob shtrix-kodi emas. 978 yoki 979 bilan boshlanadigan kodni ko'rsating.",
+      "added": "{title}: {count} ta",
+      "manual": "ISBN'ni qo'lda kiriting",
+      "add": "Qo'shish",
+      "into": "Kutubxona: {name}",
+      "searching": "Qidirilmoqda…",
+      "missing": "Ma'lumot topilmadi: nomi va muallifini yozing",
+      "lookupFailed": "Aloqa bo'lmadi: nomi va muallifini yozing yoki internetni kuting",
+      "cover": "Muqova",
+      "coverHint": "Muqovani ramkaga to'g'rilang: {title}",
+      "coverError": "Rasmni qayta ishlab bo'lmadi. Yana suratga oling.",
+      "shoot": "Suratga olish",
+      "cancel": "Bekor qilish",
+      "edit": "Tahrirlash",
+      "less": "Nusxani kamaytirish",
+      "more": "Nusxa qo'shish",
+      "remove": "Ro'yxatdan olib tashlash",
+      "summary": "{titles} xil kitob, {copies} ta nusxa",
+      "incomplete": "{count} tasida nom yoki muallif yo'q",
+      "save": "{count} ta kitobni saqlash",
+      "done": "Saqlandi: {saved} xil kitob, {copies} ta nusxa",
+      "partly": "{saved} ta kitob saqlandi, {left} tasi ro'yxatda qoldi. Qayta saqlang.",
+      "rowFailed": "Saqlanmadi. Qayta urinib ko'ring.",
+      "offline": "Server bilan aloqa yo'q. Ro'yxat shu qurilmada turibdi, keyinroq qayta saqlang.",
+      "empty": "Hali kitob skanerlanmagan",
+      "close": "Yopish",
+      "bookTitle": "Kitob nomi",
+      "author": "Muallif"
     }
   }
 }

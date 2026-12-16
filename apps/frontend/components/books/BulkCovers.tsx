@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { getBooks, updateBook, type Book } from "@/lib/api/libraries";
+import { getAllBooks, updateBook, type Book } from "@/lib/api/libraries";
 import { fileToCoverDataUrl, nameKey } from "@/lib/cover-image";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -16,17 +16,6 @@ type Row = {
   bookId: string;
   state: "ready" | "saved" | "failed" | "bad";
 };
-
-/** Fondning hammasi kerak: fayl nomi istalgan kitobga mos kelishi mumkin. */
-async function fetchAllBooks(libraryId: string): Promise<Book[]> {
-  const all: Book[] = [];
-  for (let page = 1; page <= 50; page++) {
-    const r = await getBooks({ libraryId, page, limit: 200, lite: true });
-    all.push(...r.data);
-    if (r.data.length === 0 || all.length >= r.total) break;
-  }
-  return all;
-}
 
 /** ISBN yoki nom bo'yicha AYNAN moslik. Ikki kitobga mos kelsa — tanlanmaydi. */
 export function matchBook(fileName: string, books: Pick<Book, "id" | "isbn" | "title">[]): string {
@@ -63,7 +52,7 @@ export function BulkCovers({
 
   const query = useQuery({
     queryKey: ["books", "bulk-covers", libraryId],
-    queryFn: () => fetchAllBooks(libraryId),
+    queryFn: () => getAllBooks(libraryId),
   });
   const books = useMemo(() => query.data ?? [], [query.data]);
   const byId = useMemo(() => new Map(books.map((b) => [b.id, b])), [books]);

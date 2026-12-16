@@ -193,7 +193,9 @@
       "hint": "Shtrix-kodtı ramka ishine durıslań",
       "close": "Jabıw",
       "denied": "Kameraǵa ruqsat berilmedi. Brauzer sazlamalarınan ruqsat beriń yamasa ISBN dı qolda kiritiń.",
-      "unsupported": "Bul brauzerde kamera arqalı skanerlew islemeydi — ISBN dı qolda kiritiń."
+      "unsupported": "Bul brauzerde kamera arqalı skanerlew islemeydi — ISBN dı qolda kiritiń.",
+      "stopped": "Kamera toqtap qaldı.",
+      "retry": "Qayta qosıw"
     },
     "bulkCovers": {
       "button": "Muqabalardı júklew",
@@ -210,6 +212,40 @@
       "close": "Jabıw",
       "duplicate": "Bul kitap basqa súwretke tańlanǵan",
       "loadError": "Kitaplar dizimi júklenbedi. Aynanı jawıp qayta ashıń."
+    },
+    "batchScan": {
+      "button": "Izbe-iz skanerlew",
+      "title": "Izbe-iz skanerlew",
+      "hint": "Kitaplardı shtrix-kodı menen birinen soń birin kórsetiń. Birdey kitap kóp bolsa, + túymesin basıń.",
+      "restored": "Aldıńǵı dizim tiklendi: {count} kitap. Dawam etiwińiz múmkin.",
+      "notBook": "Bul kitap shtrix-kodı emes. 978 yamasa 979 menen baslanatuǵın kodtı kórsetiń.",
+      "added": "{title}: {count} dana",
+      "manual": "ISBN dı qolda kiritiń",
+      "add": "Qosıw",
+      "into": "Kitapxana: {name}",
+      "searching": "Izlenbekte…",
+      "missing": "Maǵlıwmat tabılmadı: atı hám avtorın jazıń",
+      "lookupFailed": "Baylanıs bolmadı: atı hám avtorın jazıń yamasa internetti kútiń",
+      "cover": "Muqaba",
+      "coverHint": "Muqabanı ramkaǵa durıslań: {title}",
+      "coverError": "Súwretti qayta islew múmkin bolmadı. Jáne súwretke alıń.",
+      "shoot": "Súwretke alıw",
+      "cancel": "Biykarlaw",
+      "edit": "Ózgertiw",
+      "less": "Nusqanı kemeytiw",
+      "more": "Nusqa qosıw",
+      "remove": "Dizimnen alıp taslaw",
+      "summary": "{titles} túrli kitap, {copies} nusqa",
+      "incomplete": "{count} kitapta atı yamasa avtorı joq",
+      "save": "{count} kitaptı saqlaw",
+      "done": "Saqlandı: {saved} túrli kitap, {copies} nusqa",
+      "partly": "{saved} kitap saqlandı, {left} dizimde qaldı. Qayta saqlań.",
+      "rowFailed": "Saqlanbadı. Qayta urınıp kóriń.",
+      "offline": "Server menen baylanıs joq. Dizim usı qurılmada tur, keyinirek qayta saqlań.",
+      "empty": "Ele kitap skanerlenbegen",
+      "close": "Jabıw",
+      "bookTitle": "Kitap atı",
+      "author": "Avtor"
     }
   }
 }

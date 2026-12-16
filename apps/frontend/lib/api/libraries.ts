@@ -186,6 +186,17 @@ export const getBooks = (params: BookListParams = {}) =>
     })
     .then((r) => r.data);
 
+/** Bitta kutubxonaning butun fondi (muqovalar havola ko'rinishida). */
+export async function getAllBooks(libraryId: string): Promise<Book[]> {
+  const all: Book[] = [];
+  for (let page = 1; page <= 50; page++) {
+    const r = await getBooks({ libraryId, page, limit: 200, lite: true });
+    all.push(...r.data);
+    if (r.data.length === 0 || all.length >= r.total) break;
+  }
+  return all;
+}
+
 // Kitob import shabloni (.xlsx) yuklab olish — kutubxonachi/muassasa admini.
 export async function downloadBookTemplate(): Promise<void> {
   const res = await apiClient.get(`/books/template`, { responseType: "blob" });
@@ -232,9 +243,9 @@ export const lookupIsbn = (isbn: string) =>
 
 // availableCount backend'da totalCount ga teng qilib o'rnatiladi — klient yubormaydi.
 export type CreateBookInput = Omit<Book, "id" | "createdAt" | "library" | "availableCount">;
-export const createBook = (dto: CreateBookInput) =>
+export const createBook = (dto: CreateBookInput, timeout = 0) =>
   apiClient
-    .post<Book & { duplicate?: boolean; message?: string }>("/books", dto)
+    .post<Book & { duplicate?: boolean; message?: string }>("/books", dto, { timeout })
     .then((r) => r.data);
 
 export const updateBook = (id: string, dto: Partial<Book>) =>

@@ -27,7 +27,9 @@ import { BookCover } from "@/components/books/BookCover";
 import { fileToCoverDataUrl } from "@/lib/cover-image";
 import { BulkCovers } from "@/components/books/BulkCovers";
 import { BookRow } from "@/components/books/BookCard";
-import { IsbnBarcodeScanner, isValidEan13 } from "@/components/books/IsbnBarcodeScanner";
+import { BatchScan } from "@/components/books/BatchScan";
+import { IsbnBarcodeScanner } from "@/components/books/IsbnBarcodeScanner";
+import { isValidEan13 } from "@/lib/scan-batch";
 import { Button } from "@/components/ui/button";
 import { Input, FormField } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -105,6 +107,7 @@ export default function BooksPage() {
   const [selectedLib, setSelectedLib] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [showCovers, setShowCovers] = useState(false);
+  const [showScan, setShowScan] = useState(false);
   const [editBook, setEditBook] = useState<Book | null>(null);
   // ConfirmModal uchun — qaysi kitob o'chirilayotgani nomi bilan ko'rsatiladi.
   const [deleteTarget, setDeleteTarget] = useState<Book | null>(null);
@@ -417,6 +420,22 @@ export default function BooksPage() {
             >
               <Icon.upload aria-hidden="true" size={ICON_SIZE.sm} />
               {t("bulkCovers.button")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (!effectiveLib) {
+                  setActionNotice(t("selectLibraryFirst"));
+                  return;
+                }
+                setActionNotice("");
+                setShowScan(true);
+              }}
+              className="gap-1.5"
+            >
+              <Icon.camera aria-hidden="true" size={ICON_SIZE.sm} />
+              {t("batchScan.button")}
             </Button>
             <Button type="button" onClick={() => setShowAdd(true)} className="gap-1.5">
               <Icon.add aria-hidden="true" size={ICON_SIZE.sm} />
@@ -877,6 +896,15 @@ export default function BooksPage() {
 
       {showCovers && effectiveLib && (
         <BulkCovers libraryId={effectiveLib} onClose={() => setShowCovers(false)} onSaved={invalidateFund} />
+      )}
+
+      {showScan && effectiveLib && (
+        <BatchScan
+          libraryId={effectiveLib}
+          libraryName={libraries.find((l) => l.id === effectiveLib)?.name}
+          onClose={() => setShowScan(false)}
+          onSaved={invalidateFund}
+        />
       )}
 
       {(showAdd || editBook) && (
