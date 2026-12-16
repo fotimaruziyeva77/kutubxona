@@ -194,6 +194,22 @@
       "close": "Yopish",
       "denied": "Kameraga ruxsat berilmadi. Brauzer sozlamalaridan ruxsat bering yoki ISBN'ni qo'lda kiriting.",
       "unsupported": "Bu brauzerda kamera orqali skanerlash ishlamaydi — ISBN'ni qo'lda kiriting."
+    },
+    "bulkCovers": {
+      "button": "Muqovalarni yuklash",
+      "title": "Muqovalarni birdan yuklash",
+      "hint": "Rasmlarni tanlang. Fayl nomi kitob nomi yoki ISBN bilan bir xil bo'lsa, tizim kitobni o'zi topadi. Oq hoshiya avtomatik qirqiladi.",
+      "pick": "Rasmlarni tanlash",
+      "choose": "Kitobni tanlang",
+      "replace": "Eski muqova almashadi",
+      "start": "{count} ta muqovani saqlash",
+      "saved": "Saqlandi",
+      "failed": "Saqlanmadi",
+      "badImage": "Rasm ochilmadi",
+      "done": "{ok} ta saqlandi, {bad} ta saqlanmadi",
+      "close": "Yopish",
+      "duplicate": "Bu kitob boshqa rasmga tanlangan",
+      "loadError": "Kitoblar ro'yxati yuklanmadi. Oynani yopib qayta oching."
     }
   }
 }

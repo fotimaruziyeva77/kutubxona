@@ -60,7 +60,8 @@ export class BooksController {
     @Query("limit") limit?: string,
     @Query("viloyatId") viloyatId?: string,
     @Query("tumanId") tumanId?: string,
-    @Query("activeLibraries") activeLibraries?: string
+    @Query("activeLibraries") activeLibraries?: string,
+    @Query("lite") lite?: string
   ) {
     return this.booksService.findAll({
       libraryId,
@@ -71,6 +72,7 @@ export class BooksController {
       viloyatId: viloyatId || undefined,
       tumanId: tumanId || undefined,
       activeLibraries: activeLibraries === "true" || activeLibraries === "1",
+      lite: lite === "true" || lite === "1",
       page: page !== undefined ? Number(page) : undefined,
       limit: limit !== undefined ? Number(limit) : undefined
     });

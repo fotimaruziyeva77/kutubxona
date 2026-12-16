@@ -707,7 +707,7 @@ function LibraryResults({
           {t("resultsFound", { count: result.total })}
         </p>
       )}
-      <div className={layout === "grid" ? "grid grid-cols-2 gap-x-4 gap-y-6 pt-12 sm:grid-cols-3 xl:grid-cols-4" : "grid gap-3"}>
+      <div className={layout === "grid" ? "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" : "grid gap-3"}>
         {result.data.map((book) =>
           layout === "grid" ? (
             <BookTile key={book.id} book={book} href={libraryHref(locale, book)} />
@@ -762,7 +762,7 @@ function StoreResults({
           {t("productsFound", { count: result.total })}
         </p>
       )}
-      <div className={layout === "grid" ? "grid grid-cols-2 gap-x-4 gap-y-6 pt-12 sm:grid-cols-3 xl:grid-cols-4" : "grid gap-3 sm:grid-cols-2"}>
+      <div className={layout === "grid" ? "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" : "grid gap-3 sm:grid-cols-2"}>
         {result.data.map((product) =>
           layout === "grid" ? (
             <StoreTile
@@ -982,11 +982,11 @@ function TileShell({
   children: React.ReactNode;
 }) {
   const body = (
-    <div className="group relative flex h-full flex-col rounded-2xl border border-line bg-white px-4 pb-4 pt-0 shadow-sm transition-shadow hover:shadow-md">
-      <div className="-mt-12 mb-4 flex h-44 items-end justify-center sm:h-48">
-        <div className="w-28 transition-transform duration-300 group-hover:-translate-y-1.5 sm:w-32">{cover}</div>
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-sm transition-shadow hover:shadow-md">
+      <div className="flex justify-center bg-surface-sunken px-4 py-5">
+        <div className="w-[68%] max-w-36 transition-transform duration-300 group-hover:-translate-y-1">{cover}</div>
       </div>
-      {children}
+      <div className="flex flex-1 flex-col p-3 sm:p-4">{children}</div>
     </div>
   );
   if (!href) return body;
@@ -1010,26 +1010,24 @@ function BookTile({ book, href }: { book: Book; href?: string | null }) {
     >
       <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900">{book.title}</h3>
       <p className="mt-1 truncate text-sm text-slate-500">{book.author}</p>
-      <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-        {book.genre && <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-slate-600">{book.genre}</span>}
-        {book.library && (
-          <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-brand-50 px-2 py-0.5 text-brand-700">
-            <Icon.library aria-hidden="true" size={11} className="shrink-0" />
-            <span className="truncate">{book.library.name}</span>
-          </span>
-        )}
-      </div>
-      <div className="mt-auto flex items-center justify-between gap-2 border-t border-dashed border-line pt-3">
+      {book.library && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+          <Icon.library aria-hidden="true" size={12} className="shrink-0 text-brand-500" />
+          <span className="truncate">{book.library.name}</span>
+        </p>
+      )}
+      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
         {free ? (
-          <span className="text-sm font-bold text-green-700">
-            {tc("free")} <span className="font-normal text-slate-500">· {t("freeAvailable", { count: book.availableCount })}</span>
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-700 sm:text-sm">
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-green-500" />
+            {tc("inStock", { count: book.availableCount })}
           </span>
         ) : (
-          <span className="text-sm font-medium text-red-500">{t("notAvailable")}</span>
+          <span className="text-xs font-medium text-slate-500 sm:text-sm">{t("notAvailable")}</span>
         )}
         <span
           aria-hidden="true"
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm ${free ? "bg-brand-600" : "bg-slate-300"}`}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${free ? "bg-brand-600" : "bg-slate-300"}`}
         >
           <BookmarkPlus size={16} />
         </span>

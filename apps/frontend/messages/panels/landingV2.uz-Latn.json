@@ -46,6 +46,17 @@
       "g2": "Faolligi pasaygan hududlar darhol ko'rinadi",
       "g3": "Reyting va xarita — qaror qabul qilish uchun",
       "cta": "Bog'lanish"
-    }
+    },
+    "navBooks": "Kitoblar",
+    "navTop": "Reytinglar",
+    "navOrgs": "Muassasalar uchun",
+    "navDonate": "Donat",
+    "heroFree": "Kitobxonlar uchun bepul",
+    "tgTitle": "Telegram kanalimiz",
+    "tgText": "Kitob treylerlari, yangi kitoblar va kutubxona yangiliklari shu yerda.",
+    "tgCta": "Kanalga qo'shilish",
+    "shopTitle": "Kitob do'koningiz bormi?",
+    "shopText": "Do'koningizni ulang: kitobxon qidirgan kitobi sizda borligini ham ko'radi.",
+    "writeIg": "Instagram'dan yozish"
   }
 }

@@ -135,6 +135,7 @@ export function HeroVisual({
       </div>
 
       {/* Jonli ko'rsatkich kartasi — javon ustida "suzadi" */}
+      {liveValue && (
       <div className="absolute -bottom-5 left-4 flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-[0_12px_32px_-12px_rgb(23_37_84/0.35)] sm:left-6">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-info-50 text-info-600">
           <Icon.book aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} />
@@ -145,10 +146,11 @@ export function HeroVisual({
             {liveLabel}
           </p>
           <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900">
-            {liveValue ?? "—"}
+            {liveValue}
           </p>
         </div>
       </div>
+      )}
     </div>
   );
 }

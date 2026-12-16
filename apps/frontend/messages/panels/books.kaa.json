@@ -194,6 +194,22 @@
       "close": "Jabıw",
       "denied": "Kameraǵa ruqsat berilmedi. Brauzer sazlamalarınan ruqsat beriń yamasa ISBN dı qolda kiritiń.",
       "unsupported": "Bul brauzerde kamera arqalı skanerlew islemeydi — ISBN dı qolda kiritiń."
+    },
+    "bulkCovers": {
+      "button": "Muqabalardı júklew",
+      "title": "Muqabalardı birden júklew",
+      "hint": "Súwretlerdi tańlań. Fayl atı kitap atı yamasa ISBN menen birdey bolsa, sistema kitaptı ózi tabadı. Aq jiyek avtomat túrde qırqıladı.",
+      "pick": "Súwretlerdi tańlaw",
+      "choose": "Kitaptı tańlań",
+      "replace": "Eski muqaba almasadı",
+      "start": "{count} muqabanı saqlaw",
+      "saved": "Saqlandı",
+      "failed": "Saqlanbadı",
+      "badImage": "Súwret ashılmadı",
+      "done": "{ok} saqlandı, {bad} saqlanbadı",
+      "close": "Jabıw",
+      "duplicate": "Bul kitap basqa súwretke tańlanǵan",
+      "loadError": "Kitaplar dizimi júklenbedi. Aynanı jawıp qayta ashıń."
     }
   }
 }

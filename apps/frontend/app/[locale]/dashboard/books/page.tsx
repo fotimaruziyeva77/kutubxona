@@ -24,6 +24,8 @@ import { useAuthStore } from "@/store/auth.store";
 import { cn } from "@/lib/utils";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
 import { BookCover } from "@/components/books/BookCover";
+import { fileToCoverDataUrl } from "@/lib/cover-image";
+import { BulkCovers } from "@/components/books/BulkCovers";
 import { BookRow } from "@/components/books/BookCard";
 import { IsbnBarcodeScanner, isValidEan13 } from "@/components/books/IsbnBarcodeScanner";
 import { Button } from "@/components/ui/button";
@@ -83,49 +85,6 @@ function isbnChecksumOk(raw: string): boolean {
   return false;
 }
 
-// Muqova rasmini brauzerda kichraytirib (maks 360px), JPEG data-URL'ga
-// aylantiradi. Natija ~80KB ostida bo'ladi — JSON body limitiga sig'adi va
-// `coverUrl` (Postgres text) ustuniga to'g'ridan-to'g'ri saqlanadi: MinIO shart
-// emas, link muddatsiz ishlaydi. Shaffof PNG'lar uchun oq fon quyiladi.
-function fileToCoverDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Faylni o'qib bo'lmadi"));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Rasmni yuklab bo'lmadi"));
-      img.onload = () => {
-        const MAX = 360;
-        let width = img.width;
-        let height = img.height;
-        if (width > MAX || height > MAX) {
-          const scale = Math.min(MAX / width, MAX / height);
-          width = Math.round(width * scale);
-          height = Math.round(height * scale);
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return reject(new Error("canvas mavjud emas"));
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-        let q = 0.8;
-        let dataUrl = canvas.toDataURL("image/jpeg", q);
-        // Body limitiga (100KB) sig'ishi uchun ~80KB gacha siqamiz.
-        while (dataUrl.length > 80_000 && q > 0.35) {
-          q -= 0.1;
-          dataUrl = canvas.toDataURL("image/jpeg", q);
-        }
-        resolve(dataUrl);
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 export default function BooksPage() {
   const t = useTranslations("BooksPanel");
   const qc = useQueryClient();
@@ -145,6 +104,7 @@ export default function BooksPage() {
 
   const [selectedLib, setSelectedLib] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [showCovers, setShowCovers] = useState(false);
   const [editBook, setEditBook] = useState<Book | null>(null);
   // ConfirmModal uchun — qaysi kitob o'chirilayotgani nomi bilan ko'rsatiladi.
   const [deleteTarget, setDeleteTarget] = useState<Book | null>(null);
@@ -441,6 +401,22 @@ export default function BooksPage() {
             >
               <Icon.document aria-hidden="true" size={ICON_SIZE.sm} />
               {t("excelImport")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (!effectiveLib) {
+                  setActionNotice(t("selectLibraryFirst"));
+                  return;
+                }
+                setActionNotice("");
+                setShowCovers(true);
+              }}
+              className="gap-1.5"
+            >
+              <Icon.upload aria-hidden="true" size={ICON_SIZE.sm} />
+              {t("bulkCovers.button")}
             </Button>
             <Button type="button" onClick={() => setShowAdd(true)} className="gap-1.5">
               <Icon.add aria-hidden="true" size={ICON_SIZE.sm} />
@@ -898,6 +874,10 @@ export default function BooksPage() {
           </div>
         )}
       </ConfirmModal>
+
+      {showCovers && effectiveLib && (
+        <BulkCovers libraryId={effectiveLib} onClose={() => setShowCovers(false)} onSaved={invalidateFund} />
+      )}
 
       {(showAdd || editBook) && (
         <BookFormModal

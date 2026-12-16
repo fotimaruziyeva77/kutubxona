@@ -53,7 +53,7 @@ async function fetchRecommendations(): Promise<Recommendation[]> {
 type BrowseScope = "tuman" | "viloyat" | "all";
 
 async function fetchBooksPage(query: string): Promise<BookCardData[]> {
-  const res = await apiClient(`/books?limit=12&activeLibraries=true${query}`);
+  const res = await apiClient(`/books?limit=12&activeLibraries=true&lite=true${query}`);
   if (!res.ok) return [];
   const data = await res.json();
   const list = Array.isArray(data) ? data : (data?.data ?? data?.items ?? []);

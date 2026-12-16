@@ -161,6 +161,8 @@ export interface BookListParams {
   available?: boolean;
   page?: number;
   limit?: number;
+  /** true — muqova data-URL o‘rniga havola keladi (yengil ro‘yxat). */
+  lite?: boolean;
 }
 export interface BookListResult {
   total: number;

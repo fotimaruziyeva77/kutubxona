@@ -148,6 +148,18 @@ export interface BookImportStatus {
   progress: number;
 }
 
+/**
+ * Ommaviy ro'yxatlar uchun: muqova data-URL'i (200 KB gacha) o'rniga
+ * keshlanadigan havola. Aks holda 20 ta kitobli qidiruv javobi bir necha MB
+ * bo'lardi. Boshqaruv paneli (tahrirlash) to'liq qiymatni findAll'dan oladi.
+ */
+export function withCoverLink<T extends object>(row: T): T {
+  const b = row as T & { id?: string; coverUrl?: string | null; updatedAt?: Date | string };
+  if (!b.id || !b.coverUrl?.startsWith("data:")) return row;
+  const v = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+  return { ...row, coverUrl: `/api/books/${b.id}/cover?v=${v}` };
+}
+
 @Injectable()
 export class BooksService implements OnApplicationBootstrap {
   private readonly logger = new Logger(BooksService.name);
@@ -220,6 +232,8 @@ export class BooksService implements OnApplicationBootstrap {
       tumanId?: string;
       /** true — faqat faol (tasdiqlangan) kutubxonalar fondi. */
       activeLibraries?: boolean;
+      /** true — muqova data-URL o'rniga havola (ommaviy sahifalar uchun). */
+      lite?: boolean;
       page?: number;
       limit?: number;
     } = {}
@@ -264,7 +278,7 @@ export class BooksService implements OnApplicationBootstrap {
       }),
       this.prisma.book.count({ where })
     ]);
-    return { total, page: safePage, limit: take, data };
+    return { total, page: safePage, limit: take, data: params.lite ? data.map(withCoverLink) : data };
   }
 
   // ── Excel import shabloni (.xlsx) ──────────────────────────────────────────
@@ -835,6 +849,7 @@ export class BooksService implements OnApplicationBootstrap {
 
     return {
       ...libraryResult,
+      data: libraryResult.data.map(withCoverLink),
       storeResults,
     };
   }

@@ -9,6 +9,7 @@
     "view": "Kórinis",
     "viewGrid": "Kletka kórinis",
     "viewList": "Dizim kórinis",
-    "free": "Biypul"
+    "free": "Biypul",
+    "inStock": "{count} dana bar"
   }
 }

@@ -68,7 +68,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Faol kutubxonalardagi kitoblar (har sahifa 200 ta, ko'pi bilan 25 000)
   for (let page = 1; page <= 125; page++) {
     const res = await getJson<{ total: number; data: BookRow[] }>(
-      `${API}/books?activeLibraries=true&limit=200&page=${page}`
+      `${API}/books?activeLibraries=true&lite=true&limit=200&page=${page}`
     );
     const rows = res?.data ?? [];
     for (const b of rows) {

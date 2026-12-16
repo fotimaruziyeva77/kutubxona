@@ -9,6 +9,7 @@
     "view": "Ko'rinish",
     "viewGrid": "Katak ko'rinish",
     "viewList": "Ro'yxat ko'rinish",
-    "free": "Bepul"
+    "free": "Bepul",
+    "inStock": "{count} ta bor"
   }
 }

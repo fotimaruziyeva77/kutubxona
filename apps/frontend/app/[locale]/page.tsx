@@ -1,10 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getFormatter, getTranslations } from "next-intl/server";
-import {
-  LiveStatsRefresher,
-  type LandingStats,
-} from "@/components/landing/LiveStatsRefresher";
+import type { LandingStats } from "@/components/landing/LiveStatsRefresher";
 import { JsonLdStructuredData } from "@/components/landing/JsonLdStructuredData";
 import {
   RegionsMap,
@@ -21,7 +18,7 @@ import { Icon, ICON_SIZE } from "@/components/ui/icon";
 import { BookCover } from "@/components/books/BookCover";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { apiBase } from "@/lib/api/base";
-import { SITE_URL } from "@/lib/site";
+import { INSTAGRAM_URL, SITE_URL, TELEGRAM_URL } from "@/lib/site";
 
 /**
  * Landing page — SIFAT LIBRARY.
@@ -144,7 +141,7 @@ type LandingBook = {
  */
 async function fetchNewBooks(): Promise<LandingBook[]> {
   try {
-    const res = await fetch(`${API_BASE}/books?limit=24&activeLibraries=true`, {
+    const res = await fetch(`${API_BASE}/books?limit=48&activeLibraries=true&lite=true`, {
       next: { revalidate: 120 },
     });
     if (!res.ok) return [];
@@ -158,7 +155,10 @@ async function fetchNewBooks(): Promise<LandingBook[]> {
       seen.add(key);
       return true;
     });
-    return unique.slice(0, 6).map((b) => ({
+    // Haqiqiy muqovasi bor kitoblar oldinda — bosh sahifa shulardan taassurot beradi.
+    const withCover = (b: Record<string, unknown>) => (b.coverUrl ? 0 : 1);
+    unique.sort((x, y) => withCover(x) - withCover(y));
+    return unique.slice(0, 12).map((b) => ({
       id: String(b.id),
       title: String(b.title ?? ""),
       author: String(b.author ?? ""),
@@ -257,18 +257,6 @@ const B2B_DEFS = [
   { key: "orgs", icon: Icon.organization },
 ] as const;
 
-const STORE_FEATURE_DEFS = [
-  { key: "f1", icon: Icon.store },
-  { key: "f2", icon: Icon.qr },
-  { key: "f3", icon: Icon.star },
-] as const;
-
-const STORY_DEFS = [
-  { key: "s1", icon: Icon.reader },
-  { key: "s2", icon: Icon.school },
-  { key: "s3", icon: Icon.family },
-] as const;
-
 const BADGE_DEFS = [
   { key: "b1", icon: Icon.book },
   { key: "b2", icon: Icon.streak },
@@ -278,14 +266,6 @@ const BADGE_DEFS = [
   { key: "b6", icon: Icon.target },
   { key: "b7", icon: Icon.star },
   { key: "b8", icon: Icon.medal },
-] as const;
-
-const TELEGRAM_FEATURE_DEFS = [
-  { key: "f1", icon: Icon.bell },
-  { key: "f2", icon: Icon.bookClosed },
-  { key: "f3", icon: Icon.award },
-  { key: "f4", icon: Icon.stats },
-  { key: "f5", icon: Icon.readers },
 ] as const;
 
 // ============================================================================
@@ -300,7 +280,7 @@ export default async function HomePage({
   const locale = params.locale ?? "uz-Latn";
   const t = await getTranslations({ locale, namespace: "landing" });
   const tv = await getTranslations({ locale, namespace: "LandingV2" });
-  const telegramQr = await QRCode.toString("https://t.me/SifatLibraryBot", {
+  const telegramQr = await QRCode.toString(TELEGRAM_URL, {
     type: "svg",
     margin: 1,
     color: { dark: "#0c4a6e", light: "#ffffff" },
@@ -316,24 +296,19 @@ export default async function HomePage({
     fetchNewBooks(),
   ]);
 
-  const isLive = stats !== null;
+  // Bo'sh bo'lim ko'rsatilmaydi: ma'lumot paydo bo'lgach o'zi chiqadi.
+  const topEntries = Array.isArray(topData) ? topData : (topData?.entries ?? []);
+  const hasRegionData = (regions ?? []).some((r) => typeof r.ri === "number");
 
   const stat = (v: number | undefined | null) =>
     typeof v === "number" ? fmt(v) : null;
 
   const heroStats = [
-    { value: stat(stats?.users), label: t("hero.statReaders"), icon: Icon.readers },
-    { value: stat(stats?.libraries), label: t("hero.statLibraries"), icon: Icon.library },
-    { value: stat(stats?.books), label: t("hero.statBooks"), icon: Icon.bookClosed },
-    {
-      value:
-        typeof stats?.readingIndex === "number"
-          ? stats.readingIndex.toFixed(1)
-          : null,
-      label: t("hero.statRI"),
-      icon: Icon.index,
-    },
-  ] as const;
+    { raw: stats?.books, label: t("hero.statBooks"), icon: Icon.bookClosed },
+    { raw: stats?.libraries, label: t("hero.statLibraries"), icon: Icon.library },
+    { raw: stats?.users, label: t("hero.statReaders"), icon: Icon.readers },
+    { raw: stats?.transactionsThisMonth, label: t("live.cardTransactions"), icon: Icon.book },
+  ].filter((x): x is typeof x & { raw: number } => typeof x.raw === "number" && x.raw > 0);
 
   return (
     <main className="min-h-screen bg-surface-muted">
@@ -398,8 +373,7 @@ export default async function HomePage({
               {/* Ishonch qatori */}
               <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
                 {[
-                  { icon: Icon.shield, label: t("hero.badge") },
-                  { icon: Icon.locked, label: t("hero.trustData") },
+                  { icon: Icon.check, label: tv("heroFree") },
                 ].map(({ icon: TrustIcon, label }) => (
                   <span
                     key={label}
@@ -449,7 +423,7 @@ export default async function HomePage({
                   )}
                 </a>
               ) : (
-                <HeroVisual liveLabel={t("live.titleLive")} liveValue={stat(stats?.books)} />
+                <HeroVisual liveLabel={t("live.titleLive")} liveValue={stats?.books ? fmt(stats.books) : null} />
               )}
 
             </div>
@@ -460,30 +434,25 @@ export default async function HomePage({
       {/* ================================================================== */}
       {/* 2. KPI QATORI — hero ustiga chiqib turadigan kartalar              */}
       {/* ================================================================== */}
-      <section className="relative z-10 -mt-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div data-reveal-stagger="" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {heroStats.map(({ value, label, icon: StatIcon }) => (
-              <div key={label} className="lift card-surface rounded-2xl p-5">
-                <div className="flex items-center justify-between">
-                  <p className="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-slate-400">
-                    {label}
-                  </p>
-                  <StatIcon
-                    aria-hidden="true"
-                    size={ICON_SIZE.sm}
-                    strokeWidth={1.75}
-                    className="text-brand-400"
-                  />
+      {heroStats.length > 0 && (
+        <section className="relative z-10 -mt-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <dl className="card-surface grid grid-cols-2 gap-x-4 gap-y-6 rounded-3xl p-6 sm:flex sm:justify-around sm:p-7">
+              {heroStats.map(({ raw, label, icon: StatIcon }) => (
+                <div key={label} className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                    <StatIcon aria-hidden="true" size={ICON_SIZE.sm} strokeWidth={1.75} />
+                  </span>
+                  <div className="min-w-0">
+                    <dd className="text-2xl font-bold leading-none tabular-nums text-slate-900">{fmt(raw)}</dd>
+                    <dt className="mt-1.5 text-xs leading-tight text-slate-500 sm:text-sm">{label}</dt>
+                  </div>
                 </div>
-                <p className="mt-3 text-2xl font-bold tabular-nums tracking-tight text-slate-900 sm:text-3xl">
-                  {value ?? "—"}
-                </p>
-              </div>
-            ))}
+              ))}
+            </dl>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* FONDDAGI KITOBLAR — haqiqiy kitoblar (faqat faol kutubxonalardan).  */}
       {/* Bo'sh bo'lsa bo'lim ko'rsatilmaydi — hech narsa o'ylab topilmaydi. */}
@@ -526,91 +495,53 @@ export default async function HomePage({
       {/* ================================================================== */}
       {/* 3. XARITA + REYTING — referens maketdagi ikki ustunli blok         */}
       {/* ================================================================== */}
-      <section data-reveal="" id="xarita" className="scroll-mt-20">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <div className="card-surface rounded-3xl p-6 sm:p-8">
-            <RegionsMap locale={locale} regions={regions} />
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================== */}
-      {/* 4. JONLI KO'RSATKICHLAR                                            */}
-      {/* ================================================================== */}
-      <section data-reveal="" className="border-y border-line bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="mb-8 flex items-center gap-3">
-            {isLive && <span className="live-dot" aria-hidden="true" />}
-            <span className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
-              {isLive ? t("live.titleLive") : t("live.titleStatic")}
-            </span>
-          </div>
-
-          {stats ? (
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {(
-                [
-                  { slot: "transactionsThisMonth", label: t("live.cardTransactions"), icon: Icon.book },
-                  { slot: "libraries", label: t("live.cardLibraries"), icon: Icon.library },
-                  { slot: "users", label: t("live.cardReaders"), icon: Icon.readers },
-                  { slot: "books", label: t("live.cardBooks"), icon: Icon.bookClosed },
-                ] as const
-              ).map(({ slot, label, icon: CardIcon }) => (
-                <div key={slot} className="rounded-2xl border border-line bg-surface-muted p-5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-                    <CardIcon aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.5} />
-                  </span>
-                  <p className="mt-4 text-2xl font-bold tabular-nums text-slate-900 sm:text-3xl">
-                    <LiveStatsRefresher initialStats={stats} slot={slot} suffix="" />
-                  </p>
-                  <p className="mt-1.5 text-sm text-slate-500">{label}</p>
-                </div>
-              ))}
+      {hasRegionData && (
+        <section data-reveal="" id="xarita" className="scroll-mt-20">
+          <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+            <div className="card-surface rounded-3xl p-6 sm:p-8">
+              <RegionsMap locale={locale} regions={regions} />
             </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-line p-10 text-center">
-              <Icon.pending aria-hidden="true" size={32} className="mx-auto text-slate-300" />
-              <p className="mt-3 text-sm text-slate-400">{t("map.legendPending")}</p>
-            </div>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
       {/* ================================================================== */}
       {/* 5. REYTINGLAR                                                      */}
       {/* ================================================================== */}
-      <section data-reveal="" id="reytinglar" className="scroll-mt-20">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <SectionHeading
-            eyebrow={t("top.tabReaders")}
-            title={t("top.title")}
-            subtitle={t("top.subtitle")}
-          />
-          <div className="mt-10">
-            <LandingTopTabs
-              tabs={[
-                t("top.tabReaders"),
-                t("top.tabSchools"),
-                t("top.tabRegions"),
-                t("top.tabFamilies"),
-              ]}
-              entries={Array.isArray(topData) ? topData : (topData?.entries ?? [])}
-              emptyTitle={t("top.emptyTitle")}
-              emptyDesc={t("top.emptyDesc")}
-              scoreLabel={t("top.score")}
-              viewAllLabel={t("top.viewAll")}
-              youTooLabel={t("top.youToo")}
-              topHref={`/${locale}/top`}
+      {topEntries.length > 0 && (
+        <section data-reveal="" id="reytinglar" className="scroll-mt-20">
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+            <SectionHeading
+              eyebrow={t("top.tabReaders")}
+              title={t("top.title")}
+              subtitle={t("top.subtitle")}
             />
+            <div className="mt-10">
+              <LandingTopTabs
+                tabs={[
+                  t("top.tabReaders"),
+                  t("top.tabSchools"),
+                  t("top.tabRegions"),
+                  t("top.tabFamilies"),
+                ]}
+                entries={topEntries}
+                emptyTitle={t("top.emptyTitle")}
+                emptyDesc={t("top.emptyDesc")}
+                scoreLabel={t("top.score")}
+                viewAllLabel={t("top.viewAll")}
+                youTooLabel={t("top.youToo")}
+                topHref={`/${locale}/top`}
+              />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ================================================================== */}
       {/* 6. AUDITORIYALAR — har kim uchun: muammo → yechim → bitta harakat   */}
       {/* ================================================================== */}
       <section data-reveal="" id="kimlar-uchun" className="scroll-mt-20 border-y border-line bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
           <SectionHeading title={tv("audTitle")} subtitle={tv("audSub")} />
           <div data-reveal-stagger="" className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {AUDIENCE_DEFS.map(({ key, icon: AudIcon, href, primary }) => (
@@ -660,7 +591,7 @@ export default async function HomePage({
       {/* 7. QANDAY ISHLAYDI                                                 */}
       {/* ================================================================== */}
       <section data-reveal="">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
           <SectionHeading title={t("how.title")} subtitle={t("how.subtitle")} />
           <ol className="mt-12 grid gap-6 md:grid-cols-3">
             {HOW_STEP_DEFS.map(({ key, icon: StepIcon }, i) => (
@@ -696,14 +627,15 @@ export default async function HomePage({
       {/* 8. MUASSASALAR UCHUN (B2B) — asosiy sotuv bloki                    */}
       {/* ================================================================== */}
       <section data-reveal="" id="muassasalar" className="scroll-mt-20 border-y border-line bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
           <SectionHeading
             eyebrow={t("b2b.eyebrow")}
             title={`${t("b2b.titleTop")} ${t("b2b.titleAccent")}`}
             subtitle={t("b2b.subtitle")}
           />
 
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
+          {/* Telefonda yashirin: "Siz uchun nima foyda?" bo'limi shu ma'noni beradi. */}
+          <div className="mt-12 hidden gap-5 md:grid md:grid-cols-3">
             {B2B_DEFS.map(({ key, icon: B2bIcon }) => (
               <div
                 key={key}
@@ -761,11 +693,12 @@ export default async function HomePage({
                   <Icon.next aria-hidden="true" size={ICON_SIZE.sm} />
                 </Link>
                 <a
-                  href="mailto:hamkorlik@sifat.uz"
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/25 px-6 text-sm font-semibold text-white transition-colors hover:bg-white/10"
                 >
-                  <Icon.mail aria-hidden="true" size={ICON_SIZE.sm} />
-                  hamkorlik@sifat.uz
+                  {tv("writeIg")}
                 </a>
               </div>
             </div>
@@ -774,50 +707,16 @@ export default async function HomePage({
       </section>
 
       {/* ================================================================== */}
-      {/* 9. NAMUNAVIY SSENARIYLAR                                           */}
-      {/* ================================================================== */}
-      <section data-reveal="">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <SectionHeading title={t("stories.title")} subtitle={t("stories.subtitle")} />
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {STORY_DEFS.map(({ key, icon: StoryIcon }) => (
-              <figure key={key} className="card-surface flex flex-col rounded-2xl p-6">
-                <figcaption className="inline-flex w-fit items-center gap-1.5 rounded-full bg-accent-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-accent-700">
-                  {t("stories.sampleBadge")}
-                </figcaption>
-                <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-slate-600">
-                  {t(`stories.${key}Quote` as "stories.s1Quote")}
-                </blockquote>
-                <div className="mt-6 flex items-center gap-3 border-t border-line pt-4">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600">
-                    <StoryIcon aria-hidden="true" size={ICON_SIZE.sm} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">
-                      {t(`stories.${key}Name` as "stories.s1Name")}
-                    </p>
-                    <p className="truncate text-xs text-slate-400">
-                      {t(`stories.${key}Meta` as "stories.s1Meta")}
-                    </p>
-                  </div>
-                </div>
-              </figure>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================== */}
       {/* 10. BADGELAR                                                       */}
       {/* ================================================================== */}
       <section data-reveal="" className="border-y border-line bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
           <SectionHeading title={t("badges.title")} subtitle={t("badges.subtitle")} />
           <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {BADGE_DEFS.map(({ key, icon: BadgeIcon }) => (
+            {BADGE_DEFS.map(({ key, icon: BadgeIcon }, i) => (
               <div
                 key={key}
-                className="flex flex-col items-center rounded-2xl border border-line bg-surface-muted p-5 text-center"
+                className={`${i > 3 ? "hidden sm:flex" : "flex"} flex-col items-center rounded-2xl border border-line bg-surface-muted p-5 text-center`}
               >
                 <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-50 text-accent-600">
                   <BadgeIcon aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} />
@@ -838,23 +737,8 @@ export default async function HomePage({
       {/* 11. HAMKOR DO'KONLAR                                               */}
       {/* ================================================================== */}
       <section data-reveal="">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <SectionHeading title={t("stores.title")} subtitle={t("stores.subtitle")} />
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {STORE_FEATURE_DEFS.map(({ key, icon: StoreIcon }) => (
-              <div key={key} className="card-surface flex flex-col rounded-2xl p-6">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent-50 text-accent-600">
-                  <StoreIcon aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} />
-                </span>
-                <h3 className="mt-4 text-base font-bold text-slate-900">
-                  {t(`stores.${key}Title` as "stores.f1Title")}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500">
-                  {t(`stores.${key}Desc` as "stores.f1Desc")}
-                </p>
-              </div>
-            ))}
-          </div>
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+          <SectionHeading title={tv("shopTitle")} subtitle={tv("shopText")} />
           <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
             <Link
               href={`/${locale}/dokon`}
@@ -873,69 +757,40 @@ export default async function HomePage({
       </section>
 
       {/* ================================================================== */}
-      {/* 12. TELEGRAM BOT                                                   */}
+      {/* 12. TELEGRAM KANAL — bot faqat kirish kodini yuboradi, shuning uchun */}
+      {/* bu yerda faqat haqiqatan ishlaydigan kanal ko'rsatiladi.            */}
       {/* ================================================================== */}
       <section data-reveal="" className="border-y border-line bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <div className="grid items-center gap-12 lg:grid-cols-2">
-            <div>
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-sky-600">
-                <TelegramIcon size={24} />
-              </span>
-              <h2 className="mt-5 text-2xl font-bold text-brand-900 sm:text-3xl">
-                {t("telegram.title")}
-              </h2>
-              <ul className="mt-6 space-y-3">
-                {TELEGRAM_FEATURE_DEFS.map(({ key, icon: TgIcon }) => (
-                  <li
-                    key={key}
-                    className="flex items-start gap-3 rounded-xl border border-line bg-surface-muted px-4 py-3 text-sm text-slate-600"
-                  >
-                    <TgIcon
-                      aria-hidden="true"
-                      size={ICON_SIZE.sm}
-                      className="mt-0.5 shrink-0 text-sky-600"
-                    />
-                    <span>{t(`telegram.${key}` as "telegram.f1")}</span>
-                  </li>
-                ))}
-              </ul>
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-8 px-4 py-14 text-center sm:px-6 md:flex-row md:justify-between md:text-left lg:px-8">
+          <div className="max-w-xl">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-sky-600">
+              <TelegramIcon size={24} />
+            </span>
+            <h2 className="mt-4 text-2xl font-bold text-brand-900 sm:text-3xl">{tv("tgTitle")}</h2>
+            <p className="mt-3 text-base leading-relaxed text-slate-500">{tv("tgText")}</p>
+            <a
+              href={TELEGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-sky-700 px-6 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-800 active:scale-[0.98]"
+            >
+              <TelegramIcon size={18} />
+              {tv("tgCta")}
+            </a>
+          </div>
+          {telegramQr && (
+            <div className="hidden shrink-0 text-center md:block">
               <a
-                href="https://t.me/SifatLibraryBot"
+                href={TELEGRAM_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-8 inline-flex h-12 items-center gap-2 rounded-xl bg-sky-700 px-6 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-800 active:scale-[0.98]"
-              >
-                <TelegramIcon size={18} />
-                @SifatLibraryBot
-              </a>
+                aria-label="Telegram: @sifatlibrary"
+                className="block h-40 w-40 rounded-2xl border border-line bg-white p-2 shadow-sm [&>svg]:h-full [&>svg]:w-full"
+                dangerouslySetInnerHTML={{ __html: telegramQr }}
+              />
+              <p className="mt-2 text-xs text-slate-500">@sifatlibrary</p>
             </div>
-
-            <div className="card-surface flex flex-col items-center justify-center rounded-2xl p-10 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-50 text-sky-600">
-                <TelegramIcon size={32} />
-              </div>
-              <p className="mt-4 text-sm font-semibold text-slate-700">
-                {t("telegram.qrLabel")}
-              </p>
-              {telegramQr ? (
-                <a
-                  href="https://t.me/SifatLibraryBot"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="@SifatLibraryBot"
-                  className="mx-auto mt-5 block h-44 w-44 rounded-2xl border border-line bg-white p-2 shadow-sm [&>svg]:h-full [&>svg]:w-full"
-                  dangerouslySetInnerHTML={{ __html: telegramQr }}
-                />
-              ) : (
-                <div className="mx-auto mt-5 flex h-40 w-40 items-center justify-center rounded-2xl border-2 border-dashed border-line-strong bg-surface-muted text-slate-300">
-                  <Icon.qr aria-hidden="true" size={56} strokeWidth={1} />
-                </div>
-              )}
-
-              <p className="mt-4 text-xs text-slate-400">{t("telegram.qrCaption")}</p>
-            </div>
-          </div>
+          )}
         </div>
       </section>
 
@@ -943,7 +798,7 @@ export default async function HomePage({
       {/* 13. DONAT                                                          */}
       {/* ================================================================== */}
       <section data-reveal="" id="donat" className="scroll-mt-20">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
           <div className="ink-surface overflow-hidden rounded-3xl px-6 py-14 sm:px-12">
             <div className="mx-auto max-w-3xl text-center">
               <span className="eyebrow justify-center !text-accent-300">
@@ -1014,7 +869,7 @@ export default async function HomePage({
                     hech qayerga olib bormasdi. Rasmiy manzil kelganda shu
                     ro'yxatga qo'shiladi. */}
                 {[
-                  { href: "https://t.me/sifat_uz", label: "Telegram", Ic: TelegramIcon },
+                  { href: TELEGRAM_URL, label: "Telegram", Ic: TelegramIcon },
                 ].map(({ href, label, Ic }) => (
                   <a
                     key={label}
@@ -1058,26 +913,16 @@ export default async function HomePage({
                 {t("footer.contactTitle")}
               </h3>
               <ul className="mt-4 space-y-2.5 text-sm">
-                <li>
-                  <a href="mailto:info@sifat.uz" className="text-slate-500 transition-colors hover:text-brand-600">
-                    info@sifat.uz
-                  </a>
-                </li>
-                <li>
-                  <a href="mailto:hamkorlik@sifat.uz" className="text-slate-500 transition-colors hover:text-brand-600">
-                    hamkorlik@sifat.uz
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="https://t.me/SifatLibraryBot"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-slate-500 transition-colors hover:text-brand-600"
-                  >
-                    @SifatLibraryBot
-                  </a>
-                </li>
+                {[
+                  { href: TELEGRAM_URL, label: "Telegram — @sifatlibrary" },
+                  { href: INSTAGRAM_URL, label: "Instagram — @sifatlibrary" },
+                ].map(({ href, label }) => (
+                  <li key={href}>
+                    <a href={href} target="_blank" rel="noopener noreferrer" className="text-slate-500 transition-colors hover:text-brand-600">
+                      {label}
+                    </a>
+                  </li>
+                ))}
                 {/* "Ma'lumotlar himoyasi" havolasi vaqtincha olib tashlandi:
                     /privacy sahifasi yo'q (404). Maxfiylik siyosati — buyurtmachi
                     beradigan huquqiy hujjat, matnini o'ylab topib bo'lmaydi. */}

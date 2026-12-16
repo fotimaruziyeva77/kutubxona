@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { LandingAuthButton } from "@/components/landing/LandingAuthButton";
@@ -29,10 +30,10 @@ import { LocaleThemeControl } from "@/components/LocaleThemeControl";
  */
 
 const SECTIONS = [
-  { hash: "reytinglar", key: "Reytinglar" },
-  { hash: "xarita", key: "Hududlar" },
-  { hash: "muassasalar", key: "Muassasalar uchun" },
-  { hash: "donat", key: "Donat" },
+  { path: "/search", key: "navBooks" },
+  { path: "/top", key: "navTop" },
+  { path: "#muassasalar", key: "navOrgs" },
+  { path: "#donat", key: "navDonate" },
 ] as const;
 
 export function LandingHeader({
@@ -43,6 +44,7 @@ export function LandingHeader({
   /** Ichki sahifalar uchun: shaffof holat yo'q, doim oq fon + chegara. */
   solid?: boolean;
 }) {
+  const t = useTranslations("LandingV2");
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -75,11 +77,11 @@ export function LandingHeader({
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Bo'limlar">
           {SECTIONS.map((s) => (
             <a
-              key={s.hash}
-              href={`/${locale}#${s.hash}`}
+              key={t(s.key)}
+              href={`/${locale}${s.path}`}
               className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-surface-sunken hover:text-brand-700"
             >
-              {s.key}
+              {t(s.key)}
             </a>
           ))}
         </nav>
@@ -118,12 +120,12 @@ export function LandingHeader({
           <nav className="mx-auto max-w-7xl space-y-1 px-4 py-3 sm:px-6" aria-label="Bo'limlar">
             {SECTIONS.map((s) => (
               <a
-                key={s.hash}
-                href={`/${locale}#${s.hash}`}
+                key={t(s.key)}
+                href={`/${locale}${s.path}`}
                 onClick={() => setMenuOpen(false)}
                 className="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-surface-sunken"
               >
-                {s.key}
+                {t(s.key)}
               </a>
             ))}
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">

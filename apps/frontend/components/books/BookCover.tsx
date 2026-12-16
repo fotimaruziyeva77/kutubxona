@@ -16,15 +16,9 @@
  * chiziladi: janrga bog'langan uch bosqichli gradient "san'at", muallif,
  * katta harfli sarlavha, janr yorlig'i va nashriyot belgisi.
  *
- * 3D: koreshka (chap yon) va sahifa qirralari (o'ng yon) haqiqiy CSS 3D
- * yuzalari sifatida chiziladi. Bu kitobni "rasm" emas, PREDMET qilib
- * ko'rsatadi — javondagi kitobni tanlagandek his. Hoverda kitob ochilib
- * ko'tariladi.
- *
- * TEJAMKORLIK: 3D faqat `md`/`lg` o'lchamlarida. Ro'yxatdagi mayda (`sm`)
- * muqovalarda perspektiva sezilmaydi, lekin har bir element uchun alohida
- * kompozitsiya qatlami past quvvatli telefonda qimmatga tushadi.
- * `prefers-reduced-motion` da harakat butunlay o'chadi.
+ * Oq matn doim to'q janr rangida turadi (kontrast >= 4.5:1). Matn o'lchami
+ * muqova eniga bog'liq (container query), shuning uchun telefondagi kichik
+ * kartada ham sarlavha o'qiladi.
  */
 
 export type BookCoverSize = "xs" | "sm" | "md" | "lg";
@@ -67,6 +61,18 @@ const GENRE_ART: Record<string, [string, string, string]> = {
   Nasr: ["#1e3a8a", "#60a5fa", "#dbeafe"],
   default: ["#1e3a8a", "#6096fa", "#e8eefb"],
 };
+
+const PROSE = new Set(["Roman", "Qissa", "Hikoya", "Nasr"]);
+/** To'q ranglar: oq matn bilan kontrast kamida 7:1. */
+const PROSE_ART: [string, string, string][] = [
+  ["#1e3a8a", "#93bbfd", "#e8eefb"],
+  ["#14532d", "#4ade80", "#dcfce7"],
+  ["#7f1d1d", "#f87171", "#fee2e2"],
+  ["#134e4a", "#2dd4bf", "#ccfbf1"],
+  ["#4c1d95", "#a78bfa", "#ede9fe"],
+  ["#78350f", "#f59e0b", "#fef3c7"],
+  ["#1f2937", "#9ca3af", "#f3f4f6"],
+];
 
 /**
  * Barqaror hash — bir xil matn har doim bir xil son beradi.
@@ -113,12 +119,12 @@ export function BookCover({
     );
   }
 
-  const art = GENRE_ART[genre ?? ""] ?? GENRE_ART.default;
   const seed = hashString(`${title}|${author ?? ""}`);
-  // Ufq balandligi va yorug'lik markazi sarlavhadan — bir janrdagi
-  // kitoblar bir xil ko'rinmasligi uchun.
-  const horizon = 38 + (seed % 26); // 38–63%
-  const glow = 20 + ((seed >> 3) % 60); // 20–80%
+  // Badiiy nasr (roman, qissa, hikoya) fondning katta qismi: bitta rang
+  // berilsa butun javon bir xil ko'rinadi. Shuning uchun rang nomdan tanlanadi.
+  const art = PROSE.has(genre ?? "")
+    ? PROSE_ART[seed % PROSE_ART.length]
+    : GENRE_ART[genre ?? ""] ?? PROSE_ART[seed % PROSE_ART.length];
   const spineTone = art[0];
 
   // ── Mayda o'lcham: 3D siz, faqat kompozitsiya ────────────────────────
@@ -127,91 +133,61 @@ export function BookCover({
       <div
         className={`${cfg.wrap} relative aspect-[2/3] shrink-0 overflow-hidden rounded-r-md rounded-l-sm shadow-md ${className}`}
         style={{
-          backgroundImage: `linear-gradient(175deg, ${art[0]} 0%, ${art[1]} ${horizon}%, ${art[2]} 100%)`,
+          backgroundColor: spineTone,
         }}
         aria-hidden="true"
       >
+        <span className="absolute inset-x-0 bottom-0 h-1/3 opacity-30" style={{ backgroundColor: art[1] }} />
         <span className="absolute inset-y-0 left-0 w-[7%] bg-black/25" />
         <span className="absolute inset-y-0 left-[7%] w-px bg-white/25" />
       </div>
     );
   }
 
-  // ── 3D kitob ─────────────────────────────────────────────────────────
-  const d = cfg.depth;
+  // ── Kitob ────────────────────────────────────────────────────────────
+  // Matn o'lchami muqova ENIGA bog'liq (cqw): kartada ham, katta sahifada
+  // ham bir xil nisbatda o'qiladi. Oq matn to'q janr rangida turadi.
+  const layout = Math.floor(seed / 7) % 3;
+  // Eng uzun so'z bir qatorga sig'ishi shart ("Boburnom-a" bo'lib bo'linmasin).
+  const longest = Math.max(...title.split(/\s+/).map((w) => w.length));
+  const len = title.length;
+  const titleSize =
+    longest > 12 ? "text-[8.5cqw]"
+    : longest > 8 || len > 22 ? "text-[10.5cqw]"
+    : len > 10 ? "text-[12cqw]"
+    : "text-[14cqw]";
 
   return (
     <div
-      className={`${cfg.wrap} book3d-scene ${className}`}
+      className={`${cfg.wrap} book-flat relative aspect-[2/3] overflow-hidden rounded-l-sm rounded-r-md shadow-md ${className}`}
       aria-hidden="true"
-      style={{ perspective: "1100px" }}
+      style={{ containerType: "inline-size", backgroundColor: spineTone }}
     >
-      <div className="book3d relative aspect-[2/3]" style={{ transformStyle: "preserve-3d" }}>
-        {/* Koreshka — chap yon yuza */}
-        <div
-          className="absolute inset-y-0 left-0 rounded-l-sm"
-          style={{
-            width: `${d}px`,
-            transform: `rotateY(-90deg) translateZ(${d / 2}px)`,
-            transformOrigin: "left center",
-            backgroundImage: `linear-gradient(90deg, ${spineTone} 0%, rgba(0,0,0,0.55) 100%)`,
-          }}
+      {/* Janr bezagi: uch xil kompozitsiya, sarlavhadan tanlanadi */}
+      {layout === 0 && (
+        <span
+          className="absolute -right-[30%] -top-[18%] aspect-square w-[95%] rounded-full opacity-30"
+          style={{ backgroundColor: art[1] }}
         />
-
-        {/* Sahifa qirralari — o'ng yon yuza */}
-        <div
-          className="absolute inset-y-0 right-0"
-          style={{
-            width: `${d}px`,
-            transform: `rotateY(90deg) translateZ(${d / 2}px)`,
-            transformOrigin: "right center",
-            backgroundImage:
-              "repeating-linear-gradient(90deg, #f8f7f2 0px, #f8f7f2 1px, #ddd8c9 1px, #ddd8c9 2px)",
-          }}
+      )}
+      {layout === 1 && (
+        <span className="absolute inset-x-0 bottom-0 h-[30%] opacity-30" style={{ backgroundColor: art[1] }} />
+      )}
+      {layout === 2 && (
+        <span
+          className="absolute -bottom-[24%] -left-[24%] aspect-square w-[90%] rounded-full border-[7cqw] opacity-30"
+          style={{ borderColor: art[1] }}
         />
+      )}
+      {/* Koreshka */}
+      <span className="absolute inset-y-0 left-0 w-[6%] bg-black/25" />
+      <span className="absolute inset-y-0 left-[6%] w-px bg-white/20" />
 
-        {/* Old muqova */}
-        <div
-          className="absolute inset-0 flex flex-col overflow-hidden rounded-r-md rounded-l-sm"
-          style={{
-            transform: `translateZ(${d / 2}px)`,
-            backgroundImage: `linear-gradient(175deg, ${art[0]} 0%, ${art[1]} ${horizon}%, ${art[2]} 100%)`,
-          }}
-        >
-          {/* Yorug'lik markazi — tekis gradientni "bo'yalgan" qiladi */}
-          <span
-            className="pointer-events-none absolute inset-0"
-            style={{
-              backgroundImage: `radial-gradient(ellipse 65% 40% at ${glow}% ${horizon}%, rgba(255,255,255,0.32), transparent 70%)`,
-            }}
-          />
-          {/* Koreshka soyasi old muqovada */}
-          <span className="pointer-events-none absolute inset-y-0 left-0 w-[9%] bg-gradient-to-r from-black/28 to-transparent" />
-          {/* Muqova yaltirashi */}
-          <span className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/18 via-transparent to-black/10" />
-
-          {/* Tipografika — nashriyot muqovasi tartibida */}
-          <div className="relative flex flex-1 flex-col justify-center px-[12%] text-center">
-            {author && (
-              <p className="mb-1 truncate text-[8px] font-medium text-slate-800/80 sm:text-[10px]">
-                {author}
-              </p>
-            )}
-            <p className="line-clamp-3 text-[11px] font-bold uppercase leading-tight tracking-[0.06em] text-slate-900 sm:text-sm">
-              {title}
-            </p>
-            {genre && (
-              <span className="mx-auto mt-2 max-w-full truncate rounded-sm border border-slate-900/25 px-1.5 py-[1px] text-[6px] font-medium text-slate-800/80 sm:text-[8px]">
-                {genre}
-              </span>
-            )}
-          </div>
-
-          {/* Nashriyot belgisi */}
-          <p className="relative pb-[7%] text-center text-[6px] font-bold uppercase tracking-[0.22em] text-slate-900/45 sm:text-[7px]">
-            Sifat
-          </p>
-        </div>
+      <div className="relative flex h-full flex-col py-[11%] pl-[15%] pr-[9%] text-white">
+        {author && <p className="line-clamp-2 text-[7.5cqw] font-medium leading-tight text-white/85">{author}</p>}
+        <p className={`mt-[9cqw] line-clamp-5 break-words font-bold leading-[1.12] ${titleSize}`}>{title}</p>
+        <span className="mt-[7cqw] block h-[1.4cqw] w-[18cqw] rounded-full" style={{ backgroundColor: art[1] }} />
+        {genre && <p className="mt-auto truncate text-[7cqw] font-medium text-white/85">{genre}</p>}
       </div>
     </div>
   );

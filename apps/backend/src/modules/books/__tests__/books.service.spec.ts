@@ -1,6 +1,6 @@
 import { NotFoundException, BadRequestException, ConflictException, ForbiddenException, ServiceUnavailableException } from "@nestjs/common";
 import type { Queue } from "bullmq";
-import { BooksService } from "../books.service";
+import { BooksService, withCoverLink } from "../books.service";
 import { PrismaService } from "../../../infra/prisma/prisma.service";
 
 // Mock @nestjs/elasticsearch to avoid @elastic/elasticsearch resolution
@@ -907,5 +907,20 @@ describe("BooksService", () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
       await expect(service.scanUserQr("SL-NOTEXIST")).rejects.toThrow(NotFoundException);
     });
+  });
+});
+
+describe("withCoverLink", () => {
+  const updatedAt = new Date("2026-12-16T00:00:00Z");
+  it("data-URL muqova o'rniga keshlanadigan havola qo'yadi", () => {
+    expect(withCoverLink({ id: "b1", updatedAt, coverUrl: "data:image/jpeg;base64,AAAA" }).coverUrl).toBe(
+      `/api/books/b1/cover?v=${updatedAt.getTime()}`,
+    );
+  });
+  it("https havola va muqovasiz kitob o'zgarmaydi", () => {
+    const ext = { id: "b1", updatedAt, coverUrl: "https://example.com/a.jpg" };
+    const none = { id: "b2", updatedAt, coverUrl: null };
+    expect(withCoverLink(ext)).toBe(ext);
+    expect(withCoverLink(none)).toBe(none);
   });
 });

@@ -68,7 +68,7 @@ async function fetchBook(id: string): Promise<ApiBook | null> {
 
 async function fetchList(query: string): Promise<ApiBook[]> {
   try {
-    const res = await fetch(`${API_BASE}/books?activeLibraries=true&${query}`, {
+    const res = await fetch(`${API_BASE}/books?activeLibraries=true&lite=true&${query}`, {
       next: { revalidate: 120 },
     });
     if (!res.ok) return [];
@@ -291,23 +291,23 @@ export default async function BookPage({
         {similar.length > 0 && (
           <section data-reveal="" className="mt-10">
             <h2 className="text-xl font-bold text-slate-900">{t("similarTitle")}</h2>
-            <div data-reveal-stagger="" className="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 pt-12 sm:grid-cols-3 lg:grid-cols-4">
+            <div data-reveal-stagger="" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               {similar.slice(0, 4).map((b) => {
                 const ok = (b.availableCount ?? 0) > 0;
                 return (
                   <Link
                     key={b.id}
                     href={`/${locale}/book/${encodeURIComponent(b.id)}`}
-                    className="group flex h-full flex-col rounded-2xl border border-line bg-white px-4 pb-4 shadow-sm transition-shadow hover:shadow-md"
+                    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-sm transition-shadow hover:shadow-md"
                   >
-                    <div className="-mt-12 mb-4 flex h-44 items-end justify-center">
-                      <div className="w-28 transition-transform duration-300 group-hover:-translate-y-1.5">
+                    <div className="flex justify-center bg-surface-sunken px-4 py-5">
+                      <div className="w-[68%] max-w-36 transition-transform duration-300 group-hover:-translate-y-1">
                         <BookCover size="md" title={b.title} author={b.author} genre={b.genre} coverUrl={coverSrc(b)} />
                       </div>
                     </div>
-                    <p className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 group-hover:text-brand-700">{b.title}</p>
-                    <p className="mt-1 truncate text-sm text-slate-500">{b.author}</p>
-                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-dashed border-line pt-3">
+                    <p className="line-clamp-2 px-3 pt-3 text-[15px] font-bold leading-snug text-slate-900 group-hover:text-brand-700 sm:px-4 sm:pt-4">{b.title}</p>
+                    <p className="mt-1 truncate px-3 text-sm text-slate-500 sm:px-4">{b.author}</p>
+                    <div className="mt-auto flex items-center justify-between gap-2 p-3 sm:p-4">
                       <span className={`text-sm font-bold ${ok ? "text-green-700" : "text-slate-400"}`}>
                         {ok ? t("free") : t("unavailableShort")}
                       </span>

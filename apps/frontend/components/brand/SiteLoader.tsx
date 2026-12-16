@@ -8,8 +8,8 @@
  *   3. sahifalar ochiladi, uchqun chaqnaydi, "Sifat Library" yozuvi chiqadi,
  *   4. progress chiziq to'ladi va yuklagich silliq yo'qoladi.
  *
- * Yo'qolish: sahifa yuklangach (min. ~2.5 s) <html> ga `loader-done` klassi
- * qo'yiladi; JS ishlamasa ham CSS o'zi 3.4 s da yashiradi. Har bir to'liq
+ * Yo'qolish: sahifa yuklangach (min. ~1.25 s) <html> ga `loader-done` klassi
+ * qo'yiladi; JS ishlamasa ham CSS o'zi 1.9 s da yashiradi. Har bir to'liq
  * yuklashda (yangilashda) ko'rsatiladi; sahifalar orasidagi ichki o'tishda emas.
  */
 
@@ -25,7 +25,7 @@ const DOTS = Array.from({ length: 28 }, (_, i) => {
   };
 });
 
-export const SITE_LOADER_HEAD_SCRIPT = `(function(){try{var h=document.documentElement;var t0=Date.now();function done(){var w=Math.max(0,2500-(Date.now()-t0));setTimeout(function(){h.classList.add('loader-done');setTimeout(function(){h.setAttribute('data-loaded','')},700)},w)}if(document.readyState==='complete')done();else window.addEventListener('load',done)}catch(e){}})();`;
+export const SITE_LOADER_HEAD_SCRIPT = `(function(){try{var h=document.documentElement;var t0=Date.now();function done(){var w=Math.max(0,1250-(Date.now()-t0));setTimeout(function(){h.classList.add('loader-done');setTimeout(function(){h.setAttribute('data-loaded','')},450)},w)}if(document.readyState==='complete')done();else window.addEventListener('load',done)}catch(e){}})();`;
 
 export function SiteLoader() {
   return (
