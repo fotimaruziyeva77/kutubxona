@@ -88,14 +88,26 @@ export class SchoolController {
   @ApiQuery({ name: "viloyatId", required: false })
   @ApiQuery({ name: "limit", required: false })
   @ApiQuery({ name: "offset", required: false })
-  listInstitutions(
+  async listInstitutions(
+    @CurrentUser() user: JwtPayload,
     @Query("type") type?: InstitutionType,
     @Query("tumanId") tumanId?: string,
     @Query("viloyatId") viloyatId?: string,
     @Query("limit") limit?: string,
     @Query("offset") offset?: string
   ) {
+    // Muassasa admini faqat O'Z muassasasini ko'radi: aks holda panel
+    // ro'yxatdagi birinchi (begona) maktabni tanlab, 403 xatosi berardi.
+    const own =
+      user.role === UserRole.MUASSASA_ADMIN
+        ? await this.resolveScopedUser(user)
+        : null;
     return this.schoolService.listInstitutions({
+      ...(own && {
+        ids: [own.schoolId, own.universityId, own.organizationId].filter(
+          (id): id is string => !!id,
+        ),
+      }),
       type,
       tumanId,
       viloyatId,

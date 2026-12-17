@@ -12,7 +12,7 @@
     "points": "{value} ball",
     "tabs": {
       "overview": "Umumiy",
-      "students": "O'quvchilar",
+      "students": "Ro'yxat",
       "rankings": "Reyting"
     },
     "pdf": {
@@ -32,9 +32,9 @@
       "errorTitle": "Statistika yuklanmadi",
       "errorMessage": "Maktab statistikasini olib bo'lmadi. Internet aloqasini tekshirib, qayta urinib ko'ring.",
       "totalStudents": "Jami o'quvchilar",
-      "activeCount": "{count} faol",
+      "activeCount": "{count} tasdiqlangan",
       "coverage": "Qamrov darajasi",
-      "coverageSub": "Faol / Jami",
+      "coverageSub": "Tasdiqlangan / jami",
       "avgRi": "O'rtacha o'qish indeksi",
       "avgRiSub": "O'quvchilar o'rtachasi",
       "goal20": "20 kitob maqsadi",

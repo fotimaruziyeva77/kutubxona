@@ -3,11 +3,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { Icon, ICON_SIZE } from "@/components/ui/icon";
-import { PLAN_LABELS, label } from "@/lib/labels.const";
-import { PageHeader, Panel, StatCard } from "@/components/dashboard/ui";
+import { Icon, ICON_SIZE, type LucideIcon } from "@/components/ui/icon";
+import { DashboardPage, PageHeader, Panel, StatCard, StatGrid } from "@/components/dashboard/ui";
 import { ErrorState } from "@/components/ui/error-state";
-import { BookCover } from "@/components/books/BookCover";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { updateLibrary } from "@/lib/api/libraries";
@@ -36,30 +34,14 @@ async function getInventoryReport(libraryId: string) {
   return data as InventoryReport;
 }
 
-// GET /books 2026-11-01 dan { total, page, limit, data } qaytaradi (avval massiv
-// edi — massiv deb o'qilganda sahifa `books.filter is not a function` bilan
-// yiqilardi). Panel statistikasi shu ro'yxatdan hisoblanadi, shuning uchun
-// backend maksimumi (200) so'raladi.
-async function getLibraryBooks(libraryId: string) {
-  const { data } = await apiClient.get<{ total: number; data: Book[] }>("/books", {
-    params: { libraryId, limit: 200 }
-  });
-  return data.data;
+async function getOverdueCount(libraryId: string) {
+  const { data } = await apiClient.get(`/transactions/library/${libraryId}/overdue`);
+  return (data as unknown[]).length;
 }
 
-async function getPendingUsers() {
+async function getPendingCount() {
   const { data } = await apiClient.get("/admin/users/pending");
-  return data as PendingUser[];
-}
-
-async function approveUser(id: string) {
-  const { data } = await apiClient.patch(`/admin/users/${id}/approve`);
-  return data;
-}
-
-async function rejectUser(id: string) {
-  const { data } = await apiClient.patch(`/admin/users/${id}/reject`);
-  return data;
+  return (data as unknown[]).length;
 }
 
 // ── Typelar ──────────────────────────────────────────────────────────────────
@@ -80,7 +62,6 @@ interface Library {
 }
 
 interface LibraryDetail extends Library {
-  books: Book[];
   subscriptions: Subscription[];
   readerCount?: number;
 }
@@ -94,17 +75,6 @@ interface Subscription {
   trialEnd?: string;
 }
 
-interface Book {
-  id: string;
-  isbn: string;
-  title: string;
-  author: string;
-  genre: string;
-  coverUrl?: string | null;
-  totalCount: number;
-  availableCount: number;
-}
-
 interface InventoryReport {
   declaredFundCount: number;
   dbBookCount: number;
@@ -115,29 +85,11 @@ interface InventoryReport {
   alert: boolean;
 }
 
-interface PendingUser {
-  id: string;
-  name: string;
-  phone: string;
-  type: string;
-  status: string;
-  createdAt: string;
-  address?: { viloyatId: string; tumanId: string; street: string; house: string };
-}
-
 // ── Konstantlar ──────────────────────────────────────────────────────────────
 
 // Enum kalitlari tarjima faylida (MuassasaPanel.types/userTypes/subStatus) —
 // noma'lum qiymat kelsa xom kod ko'rsatiladi (t() ga berilmaydi).
 const TYPE_KEYS = ["GOV", "SCH", "UNI", "ORG", "MAH"] as const;
-
-const USER_TYPE_KEYS = [
-  "CITIZEN",
-  "STUDENT_SCHOOL",
-  "STUDENT_UNIVERSITY",
-  "GOVERNMENT_EMPLOYEE",
-  "TEACHER"
-] as const;
 
 const SUB_STATUS_COLORS: Record<string, string> = {
   TRIAL: "bg-brand-100 text-brand-700",
@@ -153,6 +105,7 @@ const SUB_STATUS_KEYS = ["TRIAL", "ACTIVE", "PENDING", "FROZEN", "DELETED"] as c
 
 export default function MuassasaPage() {
   const t = useTranslations("MuassasaPanel");
+  const nav = useTranslations("DashboardNav.items");
   const [selectedLibId, setSelectedLibId] = useState<string>("");
   const typeLabel = (type: string) =>
     (TYPE_KEYS as readonly string[]).includes(type) ? t(`types.${type}`) : type;
@@ -178,12 +131,8 @@ export default function MuassasaPage() {
   }, [singleLibrary, libraries, selectedLibId]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
-      <PageHeader
-        title={t("title")}
-        subtitle={t("subtitle")}
-        icon={Icon.organization}
-      />
+    <DashboardPage>
+      <PageHeader title={nav("home")} subtitle={t("subtitle")} icon={Icon.household} />
 
       {/* Kutubxona tanlash — bitta kutubxona bo'lsa yashiriladi.
           Xato "biriktirilmagan" bilan ADASHTIRILMAYDI: so'rov yiqilsa
@@ -235,14 +184,13 @@ export default function MuassasaPage() {
           </div>
         )
       )}
-    </div>
+    </DashboardPage>
   );
 }
 
 // ── Kutubxona paneli ─────────────────────────────────────────────────────────
 
 function LibraryDashboard({ libraryId }: { libraryId: string }) {
-  const qc = useQueryClient();
   // Kutubxona ma'lumotlarini (manzil, telefon, ish vaqti) faqat MUASSASA_ADMIN
   // (o'z kutubxonasi — backend egalikni tekshiradi) va SUPER_ADMIN tahrirlaydi.
   const { user } = useAuthStore();
@@ -252,8 +200,6 @@ function LibraryDashboard({ libraryId }: { libraryId: string }) {
   const t = useTranslations("MuassasaPanel");
   const typeLabel = (type: string) =>
     (TYPE_KEYS as readonly string[]).includes(type) ? t(`types.${type}`) : type;
-  const userTypeLabel = (type: string) =>
-    (USER_TYPE_KEYS as readonly string[]).includes(type) ? t(`userTypes.${type}`) : type;
   const subStatusLabel = (status: string) =>
     (SUB_STATUS_KEYS as readonly string[]).includes(status) ? t(`subStatus.${status}`) : status;
 
@@ -272,33 +218,18 @@ function LibraryDashboard({ libraryId }: { libraryId: string }) {
     queryFn: () => getInventoryReport(libraryId)
   });
 
-  const {
-    data: books = [],
-    isLoading: booksLoading,
-    isError: booksError,
-    refetch: refetchBooks,
-  } = useQuery({
-    queryKey: ["books", libraryId],
-    queryFn: () => getLibraryBooks(libraryId)
+  const { data: overdue } = useQuery({
+    queryKey: ["library-overdue-count", libraryId],
+    queryFn: () => getOverdueCount(libraryId)
   });
 
   // Tasdiqlash ro'yxati faqat MUASSASA_ADMIN / TUMAN_ADMIN / SUPER_ADMIN uchun
   // (backend @Roles). Kutubxonachi uchun so'ralsa 403 qaytib, konsolni to'ldirardi.
   const canApproveUsers = ["SUPER_ADMIN", "MUASSASA_ADMIN", "TUMAN_ADMIN"].includes(user?.role ?? "");
-  const { data: pendingUsers = [], isError: pendingError } = useQuery({
-    queryKey: ["pending-users"],
-    queryFn: getPendingUsers,
+  const { data: pendingCount } = useQuery({
+    queryKey: ["pending-users", "count"],
+    queryFn: getPendingCount,
     enabled: canApproveUsers
-  });
-
-  const approve = useMutation({
-    mutationFn: approveUser,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["pending-users"] })
-  });
-
-  const reject = useMutation({
-    mutationFn: rejectUser,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["pending-users"] })
   });
 
   if (libLoading) {
@@ -316,26 +247,74 @@ function LibraryDashboard({ libraryId }: { libraryId: string }) {
   }
 
   const subscription = lib.subscriptions?.[0];
-  // NUSXALAR soni (nomlar emas) — "Jami kitoblar" va inventarizatsiya bloki
-  // bilan bir xil birlikda. Asosiy manba — inventarizatsiya hisoboti (u
-  // /books limit=200 bilan cheklanmagan); u kelmaguncha ro'yxatdan hisoblanadi.
-  const availableBooks =
-    inventory?.availableCount ??
-    books.reduce((s, b) => s + Math.max(0, b.availableCount), 0);
-  // Manfiy bo'lib qolmasligi uchun clamp (ombor sonlari mos kelmasa).
-  const borrowedBooks = Math.max(
-    0,
-    inventory?.borrowedCount ??
-      books.reduce((s, b) => s + (b.totalCount - b.availableCount), 0)
-  );
+  const href = (path: string) => `/${locale}/dashboard/${path}`;
+  // Ma'lumot kelmasa 0 emas, "—": nol haqiqiy javob bilan adashmasin.
+  const num = (value?: number) => (value === undefined ? "—" : value.toLocaleString());
 
   return (
     <div className="space-y-6">
+      {/* Kunlik ish — eng ko'p bajariladigan amallar bitta bosishda */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <QuickAction href={href("transactions")} icon={Icon.refresh} title={t("quick.issue")} />
+        <QuickAction href={href("books")} icon={Icon.add} title={t("quick.books")} />
+        {canApproveUsers && (
+          <QuickAction
+            href={href("users/pending")}
+            icon={Icon.pending}
+            title={t("quick.pending")}
+            count={pendingCount}
+          />
+        )}
+      </div>
+
+      <StatGrid cols={4}>
+        <StatCard
+          label={t("stats.totalBooks")}
+          value={num(inventory?.dbBookCount ?? lib.fundCount)}
+          sub={inventory ? `${t("stats.available")}: ${num(inventory.availableCount)}` : undefined}
+          icon={Icon.book}
+        />
+        <StatCard label={t("stats.borrowed")} value={num(inventory?.borrowedCount)} icon={Icon.refresh} />
+        <StatCard
+          label={t("stats.overdue")}
+          value={num(overdue)}
+          icon={Icon.warning}
+          tone={overdue ? "rose" : "blue"}
+        />
+        <StatCard label={t("stats.readers")} value={num(lib.readerCount)} icon={Icon.readers} />
+      </StatGrid>
+
+      {/* Obuna — bir qator; batafsili Obuna bo'limida. Kutubxonachiga kerak emas. */}
+      {canEdit && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-5 py-4 text-sm">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-semibold text-slate-900">{t("subscription.title")}</span>
+            {subscription ? (
+              <>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${SUB_STATUS_COLORS[subscription.status] ?? "bg-surface-sunken text-slate-600"}`}>
+                  {subStatusLabel(subscription.status)}
+                </span>
+                <span className="text-slate-600">
+                  {t("subscription.end")}{" "}
+                  {new Date(subscription.trialEnd && subscription.status === "TRIAL" ? subscription.trialEnd : subscription.endDate).toLocaleDateString("uz-UZ")}
+                </span>
+              </>
+            ) : (
+              <span className="text-slate-500">{t("subscription.notFound")}</span>
+            )}
+          </div>
+          <Link href={href("library/billing")} className="inline-flex min-h-9 items-center gap-1 font-medium text-brand-700 hover:underline">
+            {t("subscription.details")}
+            <Icon.next aria-hidden="true" size={ICON_SIZE.sm} />
+          </Link>
+        </div>
+      )}
+
       {/* Kutubxona ma'lumotlari — manzil/telefon/ish vaqti HAR DOIM ko'rsatiladi
           (kiritilmagan bo'lsa shunday deyiladi), chunki ular ommaviy sahifada
           kitobxonga ko'rinadi va telefonga bron SMS'i boradi. */}
       <div className="card-surface rounded-2xl p-6">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-xl font-bold text-slate-900">{lib.name}</h2>
             <p className="text-sm text-slate-500 mt-0.5 font-mono">{lib.code}</p>
@@ -379,83 +358,13 @@ function LibraryDashboard({ libraryId }: { libraryId: string }) {
         )}
       </div>
 
-      {/* Statistika kartalar */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <StatCard
-          label={t("stats.readers")}
-          value={(lib.readerCount ?? 0).toLocaleString()}
-          icon={Icon.readers}
-          tone="blue"
-        />
-        <StatCard
-          label={t("stats.totalBooks")}
-          value={lib.fundCount.toLocaleString()}
-          icon={Icon.book}
-          tone="blue"
-        />
-        <StatCard
-          label={t("stats.available")}
-          value={availableBooks.toLocaleString()}
-          icon={Icon.success}
-          tone="green"
-        />
-        <StatCard
-          label={t("stats.borrowed")}
-          value={borrowedBooks.toLocaleString()}
-          icon={Icon.refresh}
-          tone="amber"
-        />
-        <StatCard
-          label={t("stats.genres")}
-          value={new Set(books.map((b) => b.genre)).size.toString()}
-          icon={Icon.checklist}
-          tone="violet"
-        />
-      </div>
-
-      {/* Subscription holati */}
-      <div className="card-surface rounded-2xl p-6">
-        <h3 className="text-base font-bold text-slate-900 mb-4">{t("subscription.title")}</h3>
-        {subscription ? (
-          <div className="flex flex-col sm:flex-row gap-4 items-start">
-            <div>
-              <span
-                className={`inline-block px-3 py-1.5 rounded-full text-sm font-semibold ${SUB_STATUS_COLORS[subscription.status] ?? "bg-surface-sunken text-slate-600"}`}
-              >
-                {subStatusLabel(subscription.status)}
-              </span>
-              <p className="text-sm text-slate-500 mt-2">
-                {t("subscription.plan")} <span className="font-medium text-slate-700">{label(PLAN_LABELS, subscription.planType)}</span>
-              </p>
-            </div>
-            <div className="text-sm text-slate-600 space-y-1 sm:ml-8">
-              <p>{t("subscription.start")} <span className="font-medium">{new Date(subscription.startDate).toLocaleDateString("uz-UZ")}</span></p>
-              <p>{t("subscription.end")} <span className="font-medium">{new Date(subscription.endDate).toLocaleDateString("uz-UZ")}</span></p>
-              {subscription.trialEnd && (
-                <p className="text-brand-600">
-                  {t("subscription.trialEnds")} {new Date(subscription.trialEnd).toLocaleDateString("uz-UZ")}
-                </p>
-              )}
-            </div>
-            {subscription.status === "PENDING" && (
-              <div className="flex items-start gap-2 sm:ml-auto max-w-xs rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                <Icon.warning aria-hidden="true" size={ICON_SIZE.sm} className="mt-0.5 shrink-0" />
-                <span>{t("subscription.pendingNote")}</span>
-              </div>
-            )}
-          </div>
-        ) : (
-          <p className="text-slate-400 text-sm">{t("subscription.notFound")}</p>
-        )}
-      </div>
-
       {/* Inventarizatsiya hisoboti — gradient/qattiq soya o'rniga tokenli
           holat ranglari. Xato ham ko'rsatiladi (ilgari jimgina yashirinardi). */}
       {inventoryError ? (
         <div className="rounded-xl border border-line bg-surface-muted px-5 py-4 text-sm text-slate-500">
           {t("inventory.loadError")}
         </div>
-      ) : inventory && (
+      ) : inventory?.alert && (
         <div className={`rounded-xl border p-6 ${inventory.alert ? "border-red-200 bg-red-50/60" : "border-green-200 bg-green-50/50"}`}>
           <div className="flex flex-wrap items-center gap-2 mb-4">
             <span className={inventory.alert ? "text-red-600" : "text-green-600"}>
@@ -488,133 +397,33 @@ function LibraryDashboard({ libraryId }: { libraryId: string }) {
           </div>
         </div>
       )}
-
-      {/* Kitob fondi jadvali */}
-      <div className="card-surface rounded-2xl overflow-hidden">
-        <div className="p-6 border-b border-line">
-          <h3 className="text-base font-bold text-slate-900">{t("fund.title")}</h3>
-          <p className="text-sm text-slate-400 mt-0.5">{t("fund.summary", { titles: books.length, copies: lib.fundCount })}</p>
-        </div>
-        {booksLoading ? (
-          <div className="text-center py-8 text-slate-400">{t("loading")}</div>
-        ) : booksError ? (
-          <div className="p-5">
-            <ErrorState
-              title={t("fund.errorTitle")}
-              message={t("fund.errorMessage")}
-              onRetry={() => refetchBooks()}
-            />
-          </div>
-        ) : books.length === 0 ? (
-          <div className="text-center py-8 text-slate-400">{t("fund.empty")}</div>
-        ) : (
-          <>
-            {/* Matn jadvali o'rniga muqovali ro'yxat: BookCover muqovasiz
-                kitobni ham tanib olinadigan qiladi — kutubxonachi o'z
-                katalogini "ma'lumotlar bazasi" emas, kitob sifatida ko'radi. */}
-            <div className="divide-y divide-line">
-              {books.slice(0, 30).map((book) => (
-                <div key={book.id} className="flex items-center gap-4 px-5 py-3 hover:bg-surface-muted">
-                  <BookCover size="sm" title={book.title} author={book.author} genre={book.genre} coverUrl={book.coverUrl} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-900">{book.title}</p>
-                    <p className="truncate text-sm text-slate-500">{book.author} · {book.genre}</p>
-                  </div>
-                  <div className="hidden shrink-0 text-right text-sm sm:block">
-                    <p className="text-slate-700">{t("fund.total", { count: book.totalCount })}</p>
-                    <p className={book.availableCount === 0 ? "font-semibold text-red-600" : "font-semibold text-green-700"}>
-                      {t("fund.available", { count: book.availableCount })}
-                    </p>
-                  </div>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
-                    book.availableCount === 0
-                      ? "bg-red-50 text-red-600"
-                      : book.availableCount < 3
-                      ? "bg-accent-50 text-accent-700"
-                      : "bg-green-50 text-green-700"
-                  }`}>
-                    {book.availableCount === 0 ? t("fund.badgeNone") : book.availableCount < 3 ? t("fund.badgeLow") : t("fund.badgeAvailable")}
-                  </span>
-                </div>
-              ))}
-            </div>
-            {books.length > 30 && (
-              <p className="py-3 text-center text-xs text-slate-400">
-                {t("fund.moreHidden", { count: books.length - 30 })}{" "}
-                <Link href={`/${locale}/dashboard/books`} className="font-medium text-brand-600 underline underline-offset-2">
-                  {t("fund.goToBooks")}
-                </Link>
-              </p>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* PENDING foydalanuvchilar. Panel DOIM ko'rinadi: ilgari bo'sh bo'lsa
-          butunlay yashirinardi va admin "ariza yo'q"mi yoki "yuklanmadi"mi —
-          farqlay olmasdi. Faqat tasdiqlash huquqi borlarga (kutubxonachiga emas). */}
-      {canApproveUsers && (
-      <div className="card-surface rounded-2xl overflow-hidden">
-        <div className="p-6 border-b border-line flex items-center justify-between">
-          <h3 className="text-base font-bold text-slate-900">{t("pending.title")}</h3>
-          {pendingUsers.length > 0 && (
-            <span className="bg-accent-100 text-accent-700 text-xs font-semibold px-2.5 py-1 rounded-full">
-              {t("pending.countBadge", { count: pendingUsers.length })}
-            </span>
-          )}
-        </div>
-        {pendingError ? (
-          <div className="px-6 py-5 text-sm text-slate-500">
-            {t("pending.loadError")}
-          </div>
-        ) : pendingUsers.length === 0 ? (
-          <div className="flex items-center gap-2 px-6 py-5 text-sm text-slate-500">
-            <Icon.success aria-hidden="true" size={ICON_SIZE.sm} className="text-green-500" />
-            {t("pending.empty")}
-          </div>
-        ) : (
-          <div className="divide-y divide-line">
-            {pendingUsers.map((user) => (
-              <div key={user.id} className="px-5 py-4 flex flex-wrap items-center gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium text-slate-900">{user.name || t("pending.unknownName")}</p>
-                    <span className="text-xs bg-brand-50 text-brand-700 px-2 py-0.5 rounded-full">
-                      {userTypeLabel(user.type)}
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-500 mt-0.5">{user.phone}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {t("pending.appliedAt", { date: new Date(user.createdAt).toLocaleDateString("uz-UZ") })}
-                  </p>
-                </div>
-                {/* min-h-11: 28px li tugmalar orasida noto'g'ri bosish arizani
-                    rad etish o'rniga tasdiqlab yuborishi mumkin edi. */}
-                <div className="flex gap-3 shrink-0">
-                  <button
-                    onClick={() => approve.mutate(user.id)}
-                    disabled={approve.isPending}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-green-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-green-700 active:scale-[0.98] disabled:opacity-50"
-                  >
-                    <Icon.check aria-hidden="true" size={ICON_SIZE.sm} strokeWidth={2.5} />
-                    {t("pending.approve")}
-                  </button>
-                  <button
-                    onClick={() => reject.mutate(user.id)}
-                    disabled={reject.isPending}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 active:scale-[0.98] disabled:opacity-50"
-                  >
-                    <Icon.close aria-hidden="true" size={ICON_SIZE.sm} strokeWidth={2.5} />
-                    {t("pending.reject")}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      )}
     </div>
+  );
+}
+
+function QuickAction({
+  href,
+  icon: ActionIcon,
+  title,
+  count,
+}: {
+  href: string;
+  icon: LucideIcon;
+  title: string;
+  count?: number;
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 font-medium text-slate-900 transition-colors hover:border-brand-300 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+    >
+      <ActionIcon aria-hidden="true" size={ICON_SIZE.md} className="shrink-0 text-brand-600" />
+      <span className="flex-1">{title}</span>
+      {!!count && (
+        <span className="rounded-full bg-accent-100 px-2.5 py-0.5 text-xs font-semibold text-accent-700">{count}</span>
+      )}
+      <Icon.next aria-hidden="true" size={ICON_SIZE.sm} className="shrink-0 text-slate-400" />
+    </Link>
   );
 }
 

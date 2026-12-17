@@ -179,6 +179,7 @@ const TABS: { id: "overview" | "invoices" | "subscriptions"; icon: LucideIcon }[
 
 export default function BuxgalterPage() {
   const t = useTranslations("BuxgalterPanel");
+  const nav = useTranslations("DashboardNav.items");
   const [tab, setTab] = useState("overview");
 
   // Valyuta HAR UCH tarmoqda ko'rsatiladi. Ilgari faqat oxirgisida "so'm"
@@ -285,11 +286,11 @@ export default function BuxgalterPage() {
   };
 
   return (
-    <DashboardPage className="max-w-7xl">
+    <DashboardPage>
       {/* Header — PageHeader o'zi flex-wrap: 375px da sana va eksport
           tugmalari sarlavha ostiga tushadi, yon scroll chiqmaydi. */}
       <PageHeader
-        title={t("title")}
+        title={nav("accounting")}
         subtitle={t("subtitle")}
         icon={Icon.payment}
         action={

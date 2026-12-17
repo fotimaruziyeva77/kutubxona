@@ -5,7 +5,7 @@ import {
   ForbiddenException
 } from "@nestjs/common";
 import { PrismaService } from "../../infra/prisma/prisma.service";
-import { LibraryType, LibraryStatus, Prisma, UserRole } from "@prisma/client";
+import { LibraryType, LibraryStatus, Prisma, UserRole, UserStatus } from "@prisma/client";
 import { resolveCallerLibraryId } from "../../common/utils/library-scope.util";
 // Plan 04-04 audit-fix FIX C — DTO with class-validator decorators lives
 // in ./dto/create-library.dto.ts. We re-export the types here so existing
@@ -135,6 +135,7 @@ export class LibrariesService {
     // Kitobxonlar soni — kutubxonaga bog'liq muassasa a'zolari. Library.institutionId
     // NULL bo'lgani uchun bog'lanish Institution.libraryId orqali. Muassasa
     // kutubxonasi uchun = o'sha muassasa o'quvchilari/xodimlari soni.
+    // Faqat KITOBXON roli: direktor va kutubxonachi akkaunti kitobxon emas.
     let readerCount = 0;
     const inst = await this.prisma.institution.findFirst({
       where: { libraryId: id },
@@ -143,6 +144,8 @@ export class LibrariesService {
     if (inst) {
       readerCount = await this.prisma.user.count({
         where: {
+          role: UserRole.KITOBXON,
+          status: UserStatus.ACTIVE,
           OR: [
             { organizationId: inst.id },
             { schoolId: inst.id },

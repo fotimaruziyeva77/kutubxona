@@ -173,6 +173,15 @@ describe("SchoolService", () => {
       expect(result.students.total).toBe(100);
     });
 
+    it("faqat o'quvchilar sanaladi — direktor/kutubxonachi (schoolId bor) hisobga kirmaydi", async () => {
+      const result = await service.getSchoolStats("inst-1", { role: "SUPER_ADMIN" } as any);
+      expect(mockReplica.user.count).toHaveBeenCalledTimes(3);
+      for (const [arg] of mockReplica.user.count.mock.calls) {
+        expect(arg.where).toEqual(expect.objectContaining({ schoolId: "inst-1", type: "STUDENT_SCHOOL" }));
+      }
+      expect(result.goalAchievement).toEqual({ target: 20, achieved: 30, rate: 38 });
+    });
+
     it("MUASSASA_ADMIN with matching schoolId succeeds", async () => {
       const user = { role: "MUASSASA_ADMIN", schoolId: "inst-1", address: {} };
       const result = await service.getSchoolStats("inst-1", user as any);

@@ -19,6 +19,7 @@ import {
 } from "@/lib/api/libraries";
 import { getViloyatlar, getTumanlar, type GeoItem } from "@/lib/api/geo";
 import { useAuthStore } from "@/store/auth.store";
+import { useToast } from "@/components/ui/toast";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
 import { ErrorState } from "@/components/ui/error-state";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
@@ -34,6 +35,8 @@ const STATUS_COLORS = {
 
 export default function LibrariesPage() {
   const t = useTranslations("LibrariesPanel");
+  const nav = useTranslations("DashboardNav.items");
+  const toast = useToast();
   const qc = useQueryClient();
   const { user } = useAuthStore();
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
@@ -72,14 +75,28 @@ export default function LibrariesPage() {
     enabled: !!inventoryId
   });
 
+  // Tasdiqlash ikki qadamli: 2-qadam 1-sidan oldin bosilsa backend sababini
+  // aytadi — uni ko'rsatamiz (ilgari tugma "ishlamagandek" jim turardi).
+  const onApproveError = (e: unknown) => {
+    const raw = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
+    toast.error(raw || t("approveError"));
+  };
   const approveTuman = useMutation({
     mutationFn: (id: string) => approveByTuman(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["libraries"] })
+    onSuccess: () => {
+      toast.success(t("approvedTuman"));
+      qc.invalidateQueries({ queryKey: ["libraries"] });
+    },
+    onError: onApproveError
   });
 
   const approveSuper = useMutation({
     mutationFn: (id: string) => approveBySuperAdmin(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["libraries"] })
+    onSuccess: () => {
+      toast.success(t("approvedSuper"));
+      qc.invalidateQueries({ queryKey: ["libraries"] });
+    },
+    onError: onApproveError
   });
 
   const freeze = useMutation({
@@ -100,10 +117,66 @@ export default function LibrariesPage() {
     }
   });
 
+  // Jadval (kompyuter) va kartalar (telefon) bir xil amallarni ishlatadi.
+  const renderActions = (lib: Library) => (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      {isSuperAdmin && lib.status === "PENDING" && (
+        <>
+          <ActionBtn
+            label={t("actions.approveTuman")}
+            color="green"
+            onClick={() => approveTuman.mutate(lib.id)}
+          />
+          <ActionBtn
+            label={t("actions.approveSuper")}
+            color="blue"
+            onClick={() => approveSuper.mutate(lib.id)}
+          />
+        </>
+      )}
+      {isSuperAdmin && lib.status === "ACTIVE" && (
+        <ActionBtn
+          label={t("actions.freeze")}
+          color="yellow"
+          onClick={() => setFreezeModal({ id: lib.id, name: lib.name })}
+        />
+      )}
+      {isSuperAdmin && lib.status === "FROZEN" && (
+        <ActionBtn
+          label={t("actions.unfreeze")}
+          color="green"
+          onClick={() => unfreeze.mutate(lib.id)}
+        />
+      )}
+      <ActionBtn
+        label={t("actions.inventory")}
+        color="gray"
+        onClick={() => setInventoryId(inventoryId === lib.id ? null : lib.id)}
+      />
+      {/* O'chirish — destruktiv amal boshqa tugmalardan
+          chetda, qizil outline bilan ajratilgan. */}
+      {isSuperAdmin && lib.status !== "DELETED" && (
+        <button
+          onClick={() => setDeleteTarget(lib)}
+          className="ml-auto inline-flex min-h-9 items-center rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
+        >
+          {t("actions.delete")}
+        </button>
+      )}
+    </div>
+  );
+  const inventoryBody = inventoryLoading ? (
+    <div className="text-xs text-slate-500">{t("inventoryRow.loading")}</div>
+  ) : inventory ? (
+    <InventoryPanel report={inventory} />
+  ) : (
+    <div className="text-xs text-slate-500">{t("inventoryRow.notFound")}</div>
+  );
+
   return (
     <DashboardPage>
       <PageHeader
-        title={t("title")}
+        title={nav("libraries")}
         icon={Icon.library}
         subtitle={
           !isSuperAdmin
@@ -157,7 +230,34 @@ export default function LibrariesPage() {
           isRetrying={isRefetching}
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line">
+        <>
+        {/* Telefon: jadval ekranga sig'may amallar kesilib qolardi */}
+        <ul className="space-y-3 md:hidden">
+          {(libraries as Library[]).map((lib) => (
+            <li key={lib.id} className="space-y-3 rounded-xl border border-line bg-white p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-slate-900">{lib.name}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {label(LIBRARY_TYPE_LABELS, lib.type)} · <span className="font-mono">{lib.code}</span>
+                  </p>
+                </div>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COLORS[lib.status as keyof typeof STATUS_COLORS]}`}>
+                  {label(LIBRARY_STATUS_LABELS, lib.status)}
+                </span>
+              </div>
+              <p className="text-sm text-slate-600">
+                {t("table.fund")}: <span className="font-medium text-slate-900">{lib.fundCount.toLocaleString()}</span>
+              </p>
+              {renderActions(lib)}
+              {inventoryId === lib.id && inventoryBody}
+            </li>
+          ))}
+          {libraries.length === 0 && (
+            <li className="rounded-xl border border-line bg-white px-4 py-8 text-center text-sm text-slate-500">{t("empty")}</li>
+          )}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
           <table className="w-full text-sm">
             <thead className="bg-surface-muted text-slate-600 text-left">
               <tr>
@@ -180,51 +280,7 @@ export default function LibrariesPage() {
                     </td>
                     <td className="px-4 py-3 text-slate-700">{lib.fundCount.toLocaleString()}</td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {isSuperAdmin && lib.status === "PENDING" && (
-                          <>
-                            <ActionBtn
-                              label={t("actions.approveTuman")}
-                              color="green"
-                              onClick={() => approveTuman.mutate(lib.id)}
-                            />
-                            <ActionBtn
-                              label={t("actions.approveSuper")}
-                              color="blue"
-                              onClick={() => approveSuper.mutate(lib.id)}
-                            />
-                          </>
-                        )}
-                        {isSuperAdmin && lib.status === "ACTIVE" && (
-                          <ActionBtn
-                            label={t("actions.freeze")}
-                            color="yellow"
-                            onClick={() => setFreezeModal({ id: lib.id, name: lib.name })}
-                          />
-                        )}
-                        {isSuperAdmin && lib.status === "FROZEN" && (
-                          <ActionBtn
-                            label={t("actions.unfreeze")}
-                            color="green"
-                            onClick={() => unfreeze.mutate(lib.id)}
-                          />
-                        )}
-                        <ActionBtn
-                          label={t("actions.inventory")}
-                          color="gray"
-                          onClick={() => setInventoryId(inventoryId === lib.id ? null : lib.id)}
-                        />
-                        {/* O'chirish — destruktiv amal boshqa tugmalardan
-                            chetda, qizil outline bilan ajratilgan. */}
-                        {isSuperAdmin && lib.status !== "DELETED" && (
-                          <button
-                            onClick={() => setDeleteTarget(lib)}
-                            className="ml-auto inline-flex min-h-9 items-center rounded-md border border-red-200 bg-white px-3 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
-                          >
-                            {t("actions.delete")}
-                          </button>
-                        )}
-                      </div>
+                      {renderActions(lib)}
                     </td>
                   </tr>
                   {/* Inventar hisoboti — tor <td> ichida emas, kengaytirilgan
@@ -232,13 +288,7 @@ export default function LibrariesPage() {
                   {inventoryId === lib.id && (
                     <tr>
                       <td colSpan={6} className="bg-surface-muted/60 px-4 py-3">
-                        {inventoryLoading ? (
-                          <div className="text-xs text-slate-500">{t("inventoryRow.loading")}</div>
-                        ) : inventory ? (
-                          <InventoryPanel report={inventory} />
-                        ) : (
-                          <div className="text-xs text-slate-500">{t("inventoryRow.notFound")}</div>
-                        )}
+                        {inventoryBody}
                       </td>
                     </tr>
                   )}
@@ -254,6 +304,7 @@ export default function LibrariesPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {/* Freeze modal */}

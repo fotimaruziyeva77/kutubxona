@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
+import { DashboardPage, PageHeader } from "@/components/dashboard/ui";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -242,6 +243,7 @@ function LeadCard({
 
 export default function DemoRequestsPage() {
   const t = useTranslations("DemoReqPanel");
+  const nav = useTranslations("DashboardNav.items");
   const qc = useQueryClient();
   const role = useAuthStore((s) => s.user?.role);
   const [filter, setFilter] = useState<string>("all");
@@ -286,19 +288,12 @@ export default function DemoRequestsPage() {
   const contacted = data.counts.CONTACTED ?? 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-              <Icon.checklist aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} />
-            </span>
-            {t("title")}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {t("subtitle")}
-          </p>
-        </div>
+    <DashboardPage>
+      <PageHeader
+        title={nav("demoRequests")}
+        subtitle={t("subtitle")}
+        icon={Icon.checklist}
+        action={
         <div className="flex gap-2 text-sm">
           <span className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-800">
             {t("badges.new", { count: pending })}
@@ -307,7 +302,8 @@ export default function DemoRequestsPage() {
             {t("badges.inProgress", { count: contacted })}
           </span>
         </div>
-      </div>
+        }
+      />
 
       {/* Holat filtri */}
       <div className="flex flex-wrap gap-2">
@@ -380,6 +376,6 @@ export default function DemoRequestsPage() {
           )}
         </>
       )}
-    </div>
+    </DashboardPage>
   );
 }

@@ -2,7 +2,7 @@ import {
   Injectable, NotFoundException, BadRequestException,
   ForbiddenException, Logger, Optional
 } from "@nestjs/common";
-import { UserRole } from "@prisma/client";
+import { Prisma, UserRole } from "@prisma/client";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import { SmsService } from "../../infra/sms/sms.service";
 import { CacheService } from "../../infra/cache/cache.service";
@@ -91,24 +91,84 @@ export class ClubService {
 
   // ── Klub CRUD ─────────────────────────────────────────────────────────────
 
+  /**
+   * Ro'yxatlar uchun ko'rish doirasi. Rahbar — o'z klubi, muassasa admini —
+   * o'z muassasasi, tuman/viloyat admini — o'z hududi. Hududi yoki muassasasi
+   * belgilanmagan admin HECH NARSA ko'rmaydi (fail-closed).
+   */
+  private clubScope(actor?: ClubActor): Prisma.ClubWhereInput {
+    if (!actor) return {};
+    switch (actor.role as UserRole) {
+      case UserRole.KLUB_RAHBARI:
+        return { leaderId: actor.id };
+      case UserRole.MUASSASA_ADMIN:
+        return {
+          institutionId: {
+            in: [actor.schoolId, actor.universityId, actor.organizationId].filter(
+              (id): id is string => !!id,
+            ),
+          },
+        };
+      case UserRole.TUMAN_ADMIN:
+        return { institution: { tumanId: actor.address?.tumanId ?? "" } };
+      case UserRole.VILOYAT_ADMIN:
+        return { institution: { viloyatId: actor.address?.viloyatId ?? "" } };
+      default:
+        return {};
+    }
+  }
+
+  /**
+   * ID bo'yicha o'qish ham doirada: aks holda direktor begona maktab klubining
+   * ID sini bilsa, bolalar ism-sharifini ko'rardi. Doiradan tashqaridagi klub
+   * "topilmadi" deb qaytadi — mavjudligi ham oshkor qilinmaydi.
+   */
+  async assertClubReadable(actor: ClubActor, clubId: string): Promise<void> {
+    const club = await this.prisma.club.findFirst({
+      where: { id: clubId, AND: [this.clubScope(actor)] },
+      select: { id: true }
+    });
+    if (!club) throw new NotFoundException("Klub topilmadi");
+  }
+
+  // actor berilsa: muassasa doirasi tekshiriladi (direktor begona maktabda klub
+  // ocholmaydi) va rahbar ko'rsatilmasa — yaratuvchining o'zi rahbar bo'ladi.
   async createClub(data: {
     name: string;
     institutionId: string;
-    leaderId: string;
+    leaderId?: string;
     goal?: number;
     description?: string;
-  }) {
+  }, actor?: ClubActor) {
+    const name = data.name?.trim();
+    if (!name || name.length < 2 || name.length > 120) {
+      throw new BadRequestException("Klub nomi 2–120 belgidan iborat bo'lsin");
+    }
+    const goal = data.goal ?? ANNUAL_GOAL;
+    if (!Number.isInteger(goal) || goal < 1 || goal > 200) {
+      throw new BadRequestException("Yillik maqsad 1 dan 200 gacha butun son bo'lsin");
+    }
+    const leaderId = data.leaderId ?? actor?.id;
+    if (!leaderId) throw new BadRequestException("Klub rahbari ko'rsatilmagan");
+
     const institution = await this.prisma.institution.findUnique({
       where: { id: data.institutionId }
     });
     if (!institution) throw new NotFoundException("Muassasa topilmadi");
+    if (actor) {
+      assertInstitutionInScope(actor, institution.id, {
+        type: institution.type as InstitutionType,
+        tumanId: institution.tumanId,
+        viloyatId: institution.viloyatId,
+      });
+    }
 
     const club = await this.prisma.club.create({
       data: {
-        name: data.name,
+        name,
         institutionId: data.institutionId,
-        leaderId: data.leaderId,
-        goal: data.goal ?? ANNUAL_GOAL,
+        leaderId,
+        goal,
         quarterGoal: QUARTER_GOAL,
         description: data.description ?? null
       }
@@ -123,7 +183,7 @@ export class ClubService {
       where: { id },
       include: {
         institution: { select: { id: true, name: true, type: true } },
-        _count: { select: { members: true, debates: true } }
+        _count: { select: { members: { where: { status: "ACTIVE" } }, debates: true } }
       }
     });
     if (!club) throw new NotFoundException("Klub topilmadi");
@@ -136,12 +196,14 @@ export class ClubService {
     status?: string;
     limit?: number;
     offset?: number;
-  }) {
+  }, actor?: ClubActor) {
     const { limit = 50, offset = 0 } = filters;
-    const where = {
+    const where: Prisma.ClubWhereInput = {
       ...(filters.institutionId && { institutionId: filters.institutionId }),
       ...(filters.status && { status: filters.status }),
-      ...(filters.tumanId && { institution: { tumanId: filters.tumanId } })
+      ...(filters.tumanId && { institution: { tumanId: filters.tumanId } }),
+      // AND — doira so'rovdagi filtr bilan almashtirib yuborilmasin.
+      ...(actor && { AND: [this.clubScope(actor)] })
     };
 
     const [clubs, total] = await Promise.all([
@@ -152,7 +214,7 @@ export class ClubService {
         orderBy: { createdAt: "desc" },
         include: {
           institution: { select: { id: true, name: true } },
-          _count: { select: { members: true, debates: true } }
+          _count: { select: { members: { where: { status: "ACTIVE" } }, debates: true } }
         }
       }),
       this.prisma.club.count({ where })
@@ -288,9 +350,9 @@ export class ClubService {
     });
   }
 
-  async getMembers(clubId: string) {
+  async getMembers(clubId: string, status: "ACTIVE" | "PENDING" = "ACTIVE") {
     const members = await this.prisma.clubMember.findMany({
-      where: { clubId, status: "ACTIVE" },
+      where: { clubId, status },
       orderBy: { joinedAt: "asc" }
     });
     if (members.length === 0) return [];
@@ -427,10 +489,9 @@ export class ClubService {
         select: { heldAt: true, topic: true }
       });
 
-      // Faolsizlik tekshiruvi
-      const daysSinceDebate = lastDebate
-        ? Math.floor((Date.now() - lastDebate.heldAt.getTime()) / 86_400_000)
-        : Infinity;
+      // Faolsizlik tekshiruvi: debat bo'lmagan klub OCHILGAN kunidan sanaladi —
+      // aks holda bugun ochilgan klubga ham darhol ogohlantirish chiqardi.
+      const idleDays = this._daysSince(lastDebate?.heldAt ?? club.createdAt);
 
       // A'zolar bo'yicha statistika
       const memberStats = {
@@ -451,10 +512,10 @@ export class ClubService {
         quarterDebates,
         quarterGoal: QUARTER_GOAL,
         quarterProgress: Math.round((quarterDebates / QUARTER_GOAL) * 100),
-        daysSinceLastDebate: daysSinceDebate === Infinity ? null : daysSinceDebate,
+        daysSinceLastDebate: lastDebate ? idleDays : null,
         lastDebate,
-        alert: daysSinceDebate > 45
-          ? { type: "WARNING", message: `Klub ${daysSinceDebate} kun debat o'tkazmadi` }
+        alert: idleDays > 45
+          ? { type: "WARNING", message: `Klub ${idleDays} kun debat o'tkazmadi` }
           : null,
         members
       };
@@ -511,7 +572,7 @@ export class ClubService {
   async getQuarterlyReport(clubId: string) {
     const club = await this.prisma.club.findUnique({
       where: { id: clubId },
-      select: { id: true, name: true, status: true, institutionId: true },
+      select: { id: true, name: true, status: true, institutionId: true, createdAt: true },
     });
     if (!club) throw new NotFoundException("Klub topilmadi");
 
@@ -537,11 +598,8 @@ export class ClubService {
       select: { heldAt: true },
     });
 
-    const daysSinceDebate = lastDebate
-      ? Math.floor((Date.now() - lastDebate.heldAt.getTime()) / 86_400_000)
-      : Infinity;
-
-    const inactive = daysSinceDebate >= INACTIVE_THRESHOLD_DAYS;
+    const idleDays = this._daysSince(lastDebate?.heldAt ?? club.createdAt);
+    const inactive = idleDays >= INACTIVE_THRESHOLD_DAYS;
 
     // Per-member rate + quartile classification (SCH-06).
     const enrichedMembers = goal.members.map((m: any) => {
@@ -568,7 +626,7 @@ export class ClubService {
       quarter: q,
       members: enrichedMembers,
       publishedDebates,
-      daysSinceDebate: daysSinceDebate === Infinity ? null : daysSinceDebate,
+      daysSinceDebate: lastDebate ? idleDays : null,
       inactive,
       inactiveThresholdDays: INACTIVE_THRESHOLD_DAYS,
     };
@@ -579,12 +637,23 @@ export class ClubService {
   // Plan 06-02 SCH-09 — default threshold is now INACTIVE_THRESHOLD_DAYS (30).
   // Admin tooling can still pass `inactiveDays=45` for back-compat reports.
 
-  async getInactiveClubs(tumanId: string, inactiveDays = INACTIVE_THRESHOLD_DAYS) {
+  // tumanId "all" yoki bo'sh — actor doirasidagi barcha klublar. Ilgari "all"
+  // haqiqiy tuman ID'si deb qidirilardi, ro'yxat doim bo'sh qaytib, panel
+  // "Barcha klublar faol!" deb ko'rsatardi.
+  async getInactiveClubs(
+    tumanId: string | undefined,
+    inactiveDays = INACTIVE_THRESHOLD_DAYS,
+    actor?: ClubActor,
+  ) {
     const cutoff = new Date(Date.now() - inactiveDays * 86_400_000);
 
     // Oxirgi debaти cutoff dan oldin bo'lgan yoki umuman yo'q klublar
     const clubs = await this.prisma.club.findMany({
-      where: { status: "ACTIVE", institution: { tumanId } },
+      where: {
+        status: "ACTIVE",
+        ...(tumanId && tumanId !== "all" && { institution: { tumanId } }),
+        ...(actor && { AND: [this.clubScope(actor)] })
+      },
       include: {
         institution: { select: { name: true } },
         debates: {
@@ -592,14 +661,14 @@ export class ClubService {
           take: 1,
           select: { heldAt: true }
         },
-        _count: { select: { members: true } }
+        _count: { select: { members: { where: { status: "ACTIVE" } } } }
       }
     });
 
     return clubs
       .filter((c) => {
-        const lastDebate = c.debates[0]?.heldAt;
-        return !lastDebate || lastDebate < cutoff;
+        // Yangi ochilgan klub hali "faolsiz" emas — ochilgan kunidan sanaladi.
+        return (c.debates[0]?.heldAt ?? c.createdAt) < cutoff;
       })
       .map((c) => ({
         clubId: c.id,
@@ -624,6 +693,10 @@ export class ClubService {
         returnedAt: { gte: yearStart }
       }
     });
+  }
+
+  private _daysSince(date: Date): number {
+    return Math.floor((Date.now() - date.getTime()) / 86_400_000);
   }
 
   private _calcAge(dob: Date): number {

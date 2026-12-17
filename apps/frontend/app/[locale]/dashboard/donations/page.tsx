@@ -15,6 +15,8 @@
  *        - By target (horizontal bar): top recipients of recorded spending
  */
 
+import { DashboardPage, PageHeader } from "@/components/dashboard/ui";
+import { Icon } from "@/components/ui/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { fmtNumber } from "@/lib/format";
@@ -131,17 +133,8 @@ export default function DonationsAdminPage() {
   }));
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">
-            {t("title")}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {t("subtitle")}
-          </p>
-        </div>
-      </div>
+    <DashboardPage>
+      <PageHeader title={t("title")} subtitle={t("subtitle")} icon={Icon.donate} />
 
       {/* Headline stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -306,6 +299,6 @@ export default function DonationsAdminPage() {
           </table>
         </div>
       )}
-    </div>
+    </DashboardPage>
   );
 }

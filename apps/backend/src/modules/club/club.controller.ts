@@ -83,6 +83,10 @@ export class ClubController {
     };
   }
 
+  private async assertReadable(payload: JwtPayload, clubId: string): Promise<void> {
+    await this.clubService.assertClubReadable(await this.resolveScopedUser(payload), clubId);
+  }
+
   /**
    * Plan 06-04 SCH-04 — IP-based rate limit for /club/consent + /club/consent/info.
    *
@@ -140,16 +144,18 @@ export class ClubController {
   @Post()
   @Roles(UserRole.SUPER_ADMIN, UserRole.MUASSASA_ADMIN, UserRole.TUMAN_ADMIN)
   @ApiOperation({ summary: "Jadidlar izidan klubi yaratish" })
-  createClub(
+  async createClub(
     @Body() body: {
       name: string;
       institutionId: string;
-      leaderId: string;
+      leaderId?: string;
       goal?: number;
       description?: string;
-    }
+    },
+    @CurrentUser() payload: JwtPayload
   ) {
-    return this.clubService.createClub(body);
+    const actor = await this.resolveScopedUser(payload);
+    return this.clubService.createClub(body, actor);
   }
 
   @Get()
@@ -160,38 +166,43 @@ export class ClubController {
   @ApiQuery({ name: "status", required: false })
   @ApiQuery({ name: "limit", required: false })
   @ApiQuery({ name: "offset", required: false })
-  listClubs(
+  async listClubs(
+    @CurrentUser() payload: JwtPayload,
     @Query("institutionId") institutionId?: string,
     @Query("tumanId") tumanId?: string,
     @Query("status") status?: string,
     @Query("limit") limit?: string,
     @Query("offset") offset?: string
   ) {
+    const actor = await this.resolveScopedUser(payload);
     return this.clubService.listClubs({
       institutionId,
       tumanId,
       status,
       limit: limit ? Number(limit) : 50,
       offset: offset ? Number(offset) : 0
-    });
+    }, actor);
   }
 
   @Get("inactive")
   @Roles(...REGION_ADMINS)
   @ApiOperation({ summary: "Faolsiz klublar (45+ kun debat yo'q)" })
-  @ApiQuery({ name: "tumanId", required: true })
+  @ApiQuery({ name: "tumanId", required: false })
   @ApiQuery({ name: "inactiveDays", required: false })
-  getInactiveClubs(
-    @Query("tumanId") tumanId: string,
+  async getInactiveClubs(
+    @CurrentUser() payload: JwtPayload,
+    @Query("tumanId") tumanId?: string,
     @Query("inactiveDays") inactiveDays?: string
   ) {
-    return this.clubService.getInactiveClubs(tumanId, inactiveDays ? Number(inactiveDays) : 45);
+    const actor = await this.resolveScopedUser(payload);
+    return this.clubService.getInactiveClubs(tumanId, inactiveDays ? Number(inactiveDays) : 45, actor);
   }
 
   @Get(":id")
   @Roles(...CLUB_ADMINS)
   @ApiOperation({ summary: "Klub ma'lumoti" })
-  getClub(@Param("id") id: string) {
+  async getClub(@Param("id") id: string, @CurrentUser() payload: JwtPayload) {
+    await this.assertReadable(payload, id);
     return this.clubService.getClub(id);
   }
 
@@ -214,14 +225,16 @@ export class ClubController {
   @Get(":id/monitoring")
   @Roles(...CLUB_ADMINS)
   @ApiOperation({ summary: "Klub monitoring paneli — faollik, debatlar, a'zolar statistika" })
-  getMonitoring(@Param("id") id: string) {
+  async getMonitoring(@Param("id") id: string, @CurrentUser() payload: JwtPayload) {
+    await this.assertReadable(payload, id);
     return this.clubService.getClubMonitoring(id);
   }
 
   @Get(":id/goal-progress")
   @Roles(...CLUB_ADMINS)
   @ApiOperation({ summary: "20 kitob maqsadi — har a'zo progressi" })
-  getGoalProgress(@Param("id") id: string) {
+  async getGoalProgress(@Param("id") id: string, @CurrentUser() payload: JwtPayload) {
+    await this.assertReadable(payload, id);
     return this.clubService.getGoalProgress(id);
   }
 
@@ -230,8 +243,14 @@ export class ClubController {
   @Get(":id/members")
   @Roles(...CLUB_ADMINS)
   @ApiOperation({ summary: "Klub a'zolari (RI va kitoblar soni bilan)" })
-  getMembers(@Param("id") id: string) {
-    return this.clubService.getMembers(id);
+  @ApiQuery({ name: "status", required: false, description: "PENDING — rozilik kutayotganlar" })
+  async getMembers(
+    @Param("id") id: string,
+    @CurrentUser() payload: JwtPayload,
+    @Query("status") status?: string
+  ) {
+    await this.assertReadable(payload, id);
+    return this.clubService.getMembers(id, status === "PENDING" ? "PENDING" : "ACTIVE");
   }
 
   // IDOR-H12 — ownership/scope asserted in the service. NOTE: body.userId here
@@ -312,12 +331,14 @@ export class ClubController {
   @ApiQuery({ name: "from", required: false })
   @ApiQuery({ name: "to", required: false })
   @ApiQuery({ name: "limit", required: false })
-  getDebates(
+  async getDebates(
     @Param("id") clubId: string,
+    @CurrentUser() payload: JwtPayload,
     @Query("from") from?: string,
     @Query("to") to?: string,
     @Query("limit") limit?: string
   ) {
+    await this.assertReadable(payload, clubId);
     return this.clubService.getDebates(clubId, {
       from: from ? new Date(from) : undefined,
       to: to ? new Date(to) : undefined,

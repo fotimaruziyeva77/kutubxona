@@ -16,6 +16,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
+import { DashboardPage, PageHeader } from "@/components/dashboard/ui";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
 import { ErrorState, ForbiddenState } from "@/components/ui/error-state";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
@@ -115,16 +116,12 @@ export default function FraudReviewPage() {
   const items = data?.items ?? [];
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl">
-      <div className="flex items-center justify-between">
-        <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Icon.shield aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} /></span>
-          {t("title")}
-        </h1>
-        <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-sm font-medium">
-          {t("reviewCount", { count: items.length })}
-        </span>
-      </div>
+    <DashboardPage>
+      <PageHeader
+        title={t("title")}
+        subtitle={t("reviewCount", { count: items.length })}
+        icon={Icon.shield}
+      />
 
       {isLoading ? (
         <div className="text-center py-12 text-slate-400">{t("loading")}</div>
@@ -247,6 +244,6 @@ export default function FraudReviewPage() {
         }}
         onCancel={() => setConfirming(null)}
       />
-    </div>
+    </DashboardPage>
   );
 }

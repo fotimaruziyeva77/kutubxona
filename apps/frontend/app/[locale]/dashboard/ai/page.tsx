@@ -8,6 +8,7 @@ import {
   Tooltip, ResponsiveContainer
 } from "recharts";
 import { apiClient } from "@/lib/api-client";
+import { DashboardPage, PageHeader } from "@/components/dashboard/ui";
 import { Icon, ICON_SIZE, type LucideIcon } from "@/components/ui/icon";
 
 // Barcha chaqiruvlar fetch-wrapper apiClient orqali — in-memory Bearer token
@@ -169,6 +170,7 @@ function ConfidenceBadge({ confidence, usedLlm }: { confidence: number; usedLlm:
 
 export default function AiDashboardPage() {
   const t = useTranslations("AiPanel");
+  const nav = useTranslations("DashboardNav.items");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [activeTab, setActiveTab] = useState<"chat" | "fraud" | "monitoring">("chat");
@@ -271,14 +273,8 @@ export default function AiDashboardPage() {
   ];
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Icon.sparkle aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} /></span>{t("title")}</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          {t("subtitle")}
-        </p>
-      </div>
+    <DashboardPage>
+      <PageHeader title={nav("ai")} subtitle={t("subtitle")} icon={Icon.sparkle} />
 
       {/* Tabs */}
       <div className="flex gap-1 overflow-x-auto bg-surface-sunken rounded-xl p-1 w-fit max-w-full">
@@ -635,6 +631,6 @@ export default function AiDashboardPage() {
           )}
         </div>
       )}
-    </div>
+    </DashboardPage>
   );
 }

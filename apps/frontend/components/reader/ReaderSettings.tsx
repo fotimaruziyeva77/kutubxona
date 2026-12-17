@@ -37,17 +37,20 @@ type Section = "name" | "password" | "privacy" | null;
 
 export function ReaderSettings({
   name,
-  familyDetectionEnabled,
+  familyDetectionEnabled = false,
+  staff = false,
   onNameSaved,
   onToast,
 }: {
   name: string;
-  familyDetectionEnabled: boolean;
+  familyDetectionEnabled?: boolean;
+  /** Xodim kabineti: ochiq holda, oila/manzil sozlamalarisiz. */
+  staff?: boolean;
   onNameSaved: (name: string) => void;
   onToast: (msg: string) => void;
 }) {
   const t = useTranslations("ReaderBits.settings");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(staff);
   const [section, setSection] = useState<Section>(null);
 
   // Ism
@@ -128,7 +131,7 @@ export function ReaderSettings({
   const rows: { key: Exclude<Section, null>; label: string; icon: typeof Icon.reader }[] = [
     { key: "name", label: t("editName"), icon: Icon.reader },
     { key: "password", label: t("editPassword"), icon: Icon.locked },
-    { key: "privacy", label: t("privacy"), icon: Icon.shield },
+    ...(staff ? [] : [{ key: "privacy" as const, label: t("privacy"), icon: Icon.shield }]),
   ];
 
   return (

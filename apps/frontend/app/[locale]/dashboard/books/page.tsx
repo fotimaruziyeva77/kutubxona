@@ -22,6 +22,7 @@ import {
 import { getViloyatlar, getTumanlar } from "@/lib/api/geo";
 import { useAuthStore } from "@/store/auth.store";
 import { cn } from "@/lib/utils";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
 import { BookCover } from "@/components/books/BookCover";
 import { fileToCoverDataUrl } from "@/lib/cover-image";
@@ -89,6 +90,7 @@ function isbnChecksumOk(raw: string): boolean {
 
 export default function BooksPage() {
   const t = useTranslations("BooksPanel");
+  const nav = useTranslations("DashboardNav.items");
   const qc = useQueryClient();
   const toast = useToast();
   const role = useAuthStore((s) => s.user?.role);
@@ -350,13 +352,23 @@ export default function BooksPage() {
     </div>
   );
 
+  // Kutubxona tanlanmagan bo'lsa amal o'rniga aniq ko'rsatma chiqadi.
+  const withLibrary = (action: () => void) => {
+    if (!effectiveLib) {
+      setActionNotice(t("selectLibraryFirst"));
+      return;
+    }
+    setActionNotice("");
+    action();
+  };
+
   const listIsEmpty = !listLoading && !listError && books.length === 0;
   const inv = inventory.data;
 
   return (
     <DashboardPage>
       <PageHeader
-        title={t("title")}
+        title={nav("books")}
         subtitle={t("subtitle")}
         icon={Icon.book}
         action={
@@ -380,58 +392,7 @@ export default function BooksPage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() =>
-                downloadBookTemplate().catch(() => setActionNotice(t("templateError")))
-              }
-              className="gap-1.5"
-            >
-              <Icon.download aria-hidden="true" size={ICON_SIZE.sm} />
-              {t("excelTemplate")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              isLoading={importExcel.isPending}
-              onClick={() => {
-                if (!effectiveLib) {
-                  setActionNotice(t("selectLibraryFirst"));
-                  return;
-                }
-                setActionNotice("");
-                fileInputRef.current?.click();
-              }}
-              className="gap-1.5"
-            >
-              <Icon.document aria-hidden="true" size={ICON_SIZE.sm} />
-              {t("excelImport")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                if (!effectiveLib) {
-                  setActionNotice(t("selectLibraryFirst"));
-                  return;
-                }
-                setActionNotice("");
-                setShowCovers(true);
-              }}
-              className="gap-1.5"
-            >
-              <Icon.upload aria-hidden="true" size={ICON_SIZE.sm} />
-              {t("bulkCovers.button")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                if (!effectiveLib) {
-                  setActionNotice(t("selectLibraryFirst"));
-                  return;
-                }
-                setActionNotice("");
-                setShowScan(true);
-              }}
+              onClick={() => withLibrary(() => setShowScan(true))}
               className="gap-1.5"
             >
               <Icon.camera aria-hidden="true" size={ICON_SIZE.sm} />
@@ -441,6 +402,29 @@ export default function BooksPage() {
               <Icon.add aria-hidden="true" size={ICON_SIZE.sm} />
               {t("addBook")}
             </Button>
+            <ActionMenu
+              label={t("moreActions")}
+              isLoading={importExcel.isPending}
+              items={[
+                {
+                  label: t("bulkCovers.button"),
+                  icon: Icon.upload,
+                  onSelect: () => withLibrary(() => setShowCovers(true)),
+                },
+                {
+                  label: t("excelImport"),
+                  icon: Icon.document,
+                  onSelect: () => withLibrary(() => fileInputRef.current?.click()),
+                },
+                {
+                  label: t("excelTemplate"),
+                  icon: Icon.download,
+                  onSelect: () => {
+                    downloadBookTemplate().catch(() => setActionNotice(t("templateError")));
+                  },
+                },
+              ]}
+            />
           </div>
         }
       />

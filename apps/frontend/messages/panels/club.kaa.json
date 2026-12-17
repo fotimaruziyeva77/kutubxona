@@ -79,6 +79,44 @@
       "thDaysWithout": "Debatsız kúnler",
       "never": "Hesh qashan",
       "daysCount": "{count} kún"
+    },
+    "createButton": "Klub jaratıw",
+    "addMemberButton": "Aǵza qosıw",
+    "listError": "Klublar dizimi júklenbedi",
+    "listErrorMessage": "Bul klub joq degeni emes. Qayta urınıp kóriń.",
+    "emptyTitle": "Ele klub joq",
+    "emptyCreate": "Birinshi klubtı jaratıń, keyin oqıwshılardı aǵza etiń.",
+    "emptyView": "Klub ashılǵannan keyin onıń aktivligi usı jerde kórinedi.",
+    "noMembers": "Klubta ele aǵza joq",
+    "pendingConsent": "Ata-ana kelisimi kútilmekte: {names}",
+    "create": {
+      "title": "Jańa klub",
+      "name": "Klub atı",
+      "namePlaceholder": "Mısalı: Jádidler izinen",
+      "school": "Mektep",
+      "pickSchool": "Mektepti tańlań",
+      "noSchool": "Sizge biriktirilgen mektep tabılmadı",
+      "goal": "Jıllıq maqset (kitap)",
+      "goalHint": "Hár bir aǵza bir jılda oqıytuǵın kitaplar sanı",
+      "description": "Túsindirme",
+      "cancel": "Biykarlaw",
+      "submit": "Jaratıw",
+      "done": "Klub jaratıldı",
+      "error": "Klubtı jaratıp bolmadı"
+    },
+    "addMember": {
+      "title": "Klubqa aǵza qosıw",
+      "student": "Oqıwshı",
+      "pickStudent": "Oqıwshını tańlań",
+      "noStudents": "Tastıyıqlanǵan oqıwshı joq. Aldın Arzalar betinde oqıwshılardı tastıyıqlań.",
+      "loadError": "Oqıwshılar dizimi júklenbedi",
+      "parentPhone": "Ata-ana telefonı",
+      "parentHint": "Oqıwshı 18 jasqa tolmaǵan: ata-ana kelisim bergennen keyin klubqa qosıladı",
+      "cancel": "Biykarlaw",
+      "submit": "Qosıw",
+      "done": "Oqıwshı klubqa qosıldı",
+      "donePending": "Arza jaratıldı, ata-ana kelisimi kútilmekte",
+      "error": "Aǵza qosıp bolmadı"
     }
   }
 }

@@ -282,6 +282,7 @@ function daysBetween(a: Date, b: Date) {
 
 export default function LibraryBillingPage() {
   const t = useTranslations("BillingPanel");
+  const nav = useTranslations("DashboardNav.items");
   const { user, isAuthenticated } = useAuthStore();
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
   // To'lov/obuna — muassasa admini, buxgalter yoki super admin vakolati (TZ 2.2).
@@ -322,7 +323,7 @@ export default function LibraryBillingPage() {
 
   if (!user) {
     return (
-      <DashboardPage className="max-w-3xl">
+      <DashboardPage>
         <h1 className="text-2xl font-bold">{t("authRequired.title")}</h1>
         <p className="text-slate-600">{t("authRequired.desc")}</p>
       </DashboardPage>
@@ -331,7 +332,7 @@ export default function LibraryBillingPage() {
 
   if (!canManage) {
     return (
-      <DashboardPage className="max-w-3xl">
+      <DashboardPage>
         {/* Komponent sarlavha va "administratorga murojaat" izohini o'zi beradi. */}
         <ForbiddenState />
       </DashboardPage>
@@ -342,8 +343,8 @@ export default function LibraryBillingPage() {
   // (empty-state until a library is chosen, then loading/error/subscription).
   if (isSuperAdmin) {
     return (
-      <DashboardPage className="max-w-3xl">
-        <PageHeader title={t("titleSuper")} icon={Icon.payment} />
+      <DashboardPage>
+        <PageHeader title={nav("billing")} icon={Icon.payment} />
 
         <Panel noReveal>
           <label
@@ -395,7 +396,7 @@ export default function LibraryBillingPage() {
 
   if (isLoading) {
     return (
-      <DashboardPage className="max-w-3xl">
+      <DashboardPage>
         <PageSpinner />
       </DashboardPage>
     );
@@ -405,7 +406,7 @@ export default function LibraryBillingPage() {
   if (error) {
     if (error?.response?.status === 403) {
       return (
-        <DashboardPage className="max-w-3xl">
+        <DashboardPage>
           <div className="p-8 text-center">
             <div className="mb-4 flex justify-center text-slate-300">
               <Icon.library aria-hidden="true" size={ICON_SIZE.xl} strokeWidth={1.25} />
@@ -418,7 +419,7 @@ export default function LibraryBillingPage() {
       );
     }
     return (
-      <DashboardPage className="max-w-3xl">
+      <DashboardPage>
         <ErrorState
           title={t("loadErrorTitle")}
           message={t("loadErrorMsg")}
@@ -429,16 +430,16 @@ export default function LibraryBillingPage() {
   }
   if (!sub) {
     return (
-      <DashboardPage className="max-w-3xl">
-        <PageHeader title={t("titleMine")} icon={Icon.payment} />
+      <DashboardPage>
+        <PageHeader title={nav("billing")} icon={Icon.payment} />
         <NoSubscriptionTariff library={currentLibrary} canManage={canManage} onStarted={() => refetch()} />
       </DashboardPage>
     );
   }
 
   return (
-    <DashboardPage className="max-w-3xl">
-      <PageHeader title={t("titleMine")} icon={Icon.payment} />
+    <DashboardPage>
+      <PageHeader title={nav("billing")} icon={Icon.payment} />
       <SubscriptionDetails sub={sub} renew={renew} refetch={refetch} />
     </DashboardPage>
   );

@@ -13,6 +13,8 @@ import {
   type CreateAccountInput,
 } from "@/lib/api/accounts";
 import { getViloyatlar, getTumanlar, getMahallalar } from "@/lib/api/geo";
+import { DashboardPage, PageHeader } from "@/components/dashboard/ui";
+import { USER_STATUS_LABELS, label } from "@/lib/labels.const";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
 
 // Rol yorliqlari AccountsPanel.roles.* tarjima kalitlaridan olinadi.
@@ -44,6 +46,7 @@ const STATUS_BADGE: Record<string, string> = {
 
 export default function AccountsPage() {
   const t = useTranslations("AccountsPanel");
+  const nav = useTranslations("DashboardNav.items");
   const qc = useQueryClient();
   const [roleFilter, setRoleFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -88,7 +91,7 @@ export default function AccountsPage() {
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl">
+    <DashboardPage>
       {toast && (
         <div className={`fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.type === "ok" ? "bg-green-600" : "bg-red-600"}`}>
           {toast.type === "ok" ? <Icon.success aria-hidden="true" size={ICON_SIZE.sm} /> : <Icon.error aria-hidden="true" size={ICON_SIZE.sm} />}
@@ -96,20 +99,18 @@ export default function AccountsPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-            <Icon.readers aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} />
-          </span>
-          {t("title")}
-        </h1>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 active:scale-[0.98]"
-        >
-          {t("newAdmin")}
-        </button>
-      </div>
+      <PageHeader
+        title={nav("accounts")}
+        icon={Icon.shield}
+        action={
+          <button
+            onClick={() => setShowCreate(true)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 active:scale-[0.98]"
+          >
+            {t("newAdmin")}
+          </button>
+        }
+      />
 
       {/* Filtrlar */}
       <div className="flex flex-wrap items-center gap-3">
@@ -171,7 +172,7 @@ export default function AccountsPage() {
                       ) : <span className="text-slate-300">—</span>}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[a.status] ?? "bg-surface-sunken text-slate-500"}`}>{a.status}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[a.status] ?? "bg-surface-sunken text-slate-500"}`}>{label(USER_STATUS_LABELS, a.status)}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-2">
@@ -249,7 +250,7 @@ export default function AccountsPage() {
           </div>
         </div>
       )}
-    </div>
+    </DashboardPage>
   );
 }
 

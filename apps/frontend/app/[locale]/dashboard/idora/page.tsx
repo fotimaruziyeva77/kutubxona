@@ -9,7 +9,7 @@ import { apiClient } from "@/lib/api-client";
 import { apiClient as axiosClient } from "@/lib/api/client";
 import { Icon, ICON_SIZE, type LucideIcon } from "@/components/ui/icon";
 import { USER_STATUS_LABELS, SEVERITY_LABELS, label } from "@/lib/labels.const";
-import { PageHeader, Panel, StatCard, StatGrid, RankMedal } from "@/components/dashboard/ui";
+import { DashboardPage, PageHeader, Panel, RankMedal, StatCard, StatGrid } from "@/components/dashboard/ui";
 import { ErrorState } from "@/components/ui/error-state";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -193,6 +193,7 @@ export default function IdoraDashboardPage() {
   // Tadbir qatori detail sahifaga (davomat/media) locale bilan ochiladi.
   const locale = useLocale();
   const t = useTranslations("IdoraPanel");
+  const nav = useTranslations("DashboardNav.items");
   const { user } = useAuthStore();
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const ownInstitutionId = useInstitutionId();
@@ -322,25 +323,24 @@ export default function IdoraDashboardPage() {
   const mvp = rating?.find((r) => r.isMvp);
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
-      <div className="mb-6">
-        <PageHeader
-          title={t("title")}
-          subtitle={t("subtitle")}
-          icon={Icon.organization}
-          action={
-            institutionId ? (
-              <button
-                onClick={downloadPq9}
-                className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 active:scale-[0.98]"
-              >
-                <Icon.document aria-hidden="true" size={ICON_SIZE.sm} />
-                {t("pq9Report")}
-              </button>
-            ) : undefined
-          }
-        />
-      </div>
+    <DashboardPage className="space-y-0">
+      <PageHeader
+        className="mb-6"
+        title={isSuperAdmin ? nav("organizations") : nav("employees")}
+        subtitle={t("subtitle")}
+        icon={Icon.organization}
+        action={
+          institutionId ? (
+            <button
+              onClick={downloadPq9}
+              className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 active:scale-[0.98]"
+            >
+              <Icon.document aria-hidden="true" size={ICON_SIZE.sm} />
+              {t("pq9Report")}
+            </button>
+          ) : undefined
+        }
+      />
 
       {pq9Error && (
         <p role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -853,7 +853,7 @@ export default function IdoraDashboardPage() {
       {tab === "mukofot" && <MukofotInboxTab institutionId={institutionId} />}
       </>
       )}
-    </div>
+    </DashboardPage>
   );
 }
 

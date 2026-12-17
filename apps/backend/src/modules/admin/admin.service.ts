@@ -331,6 +331,9 @@ export class AdminService {
     const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
+    // Admin, direktor, kutubxonachi akkauntlari "kitobxon" hisobiga kirmaydi.
+    const reader = { status: UserStatus.ACTIVE, role: UserRole.KITOBXON };
+
     // Plan 05-02 Task 1 (STAT-01) — replica-routed reads.
     const r = this.replica;
     const [
@@ -341,11 +344,22 @@ export class AdminService {
       txThisMonth, txLastMonth, txReturned,
       avgRI
     ] = await Promise.all([
-      r.user.count({ where: { status: UserStatus.ACTIVE } }),
-      r.user.count({ where: { status: UserStatus.ACTIVE, createdAt: { gte: thirtyDaysAgo } } }),
-      r.user.count({ where: { createdAt: { gte: monthStart } } }),
-      r.user.count({ where: { status: UserStatus.ACTIVE, gender: UserGender.MALE } }),
-      r.user.count({ where: { status: UserStatus.ACTIVE, gender: UserGender.FEMALE } }),
+      r.user.count({ where: reader }),
+      // "Faol (30 kun)" — shu muddatda kitob olgan/qaytargan yoki ISBN skan
+      // qilgan kitobxon. Ilgari bu yerda 30 kunda RO'YXATDAN O'TGANLAR sanalardi.
+      r.user.count({
+        where: {
+          ...reader,
+          OR: [
+            { transactions: { some: { createdAt: { gte: thirtyDaysAgo } } } },
+            { transactions: { some: { returnedAt: { gte: thirtyDaysAgo } } } },
+            { isbnScans: { some: { createdAt: { gte: thirtyDaysAgo } } } }
+          ]
+        }
+      }),
+      r.user.count({ where: { ...reader, createdAt: { gte: monthStart } } }),
+      r.user.count({ where: { ...reader, gender: UserGender.MALE } }),
+      r.user.count({ where: { ...reader, gender: UserGender.FEMALE } }),
       r.library.count({ where: { status: LibraryStatus.ACTIVE } }),
       r.library.groupBy({ by: ["type"], where: { status: LibraryStatus.ACTIVE }, _count: true }),
       r.book.aggregate({ _sum: { totalCount: true } }),
@@ -405,7 +419,7 @@ export class AdminService {
     const [libCount, userCount, txCount, avgRI] = await Promise.all([
       r.library.count({ where: { viloyatId, status: LibraryStatus.ACTIVE } }),
       r.user.count({
-        where: { status: UserStatus.ACTIVE, address: { viloyatId } }
+        where: { status: UserStatus.ACTIVE, role: UserRole.KITOBXON, address: { viloyatId } }
       }),
       r.bookTransaction.count({
         where: { createdAt: { gte: thirtyDaysAgo }, user: { address: { viloyatId } } }
@@ -515,7 +529,7 @@ export class AdminService {
     const r = this.replica;
     const [libCount, userCount, txThisMonth, avgRI, alerts] = await Promise.all([
       r.library.count({ where: { tumanId, status: LibraryStatus.ACTIVE } }),
-      r.user.count({ where: { status: UserStatus.ACTIVE, address: { tumanId } } }),
+      r.user.count({ where: { status: UserStatus.ACTIVE, role: UserRole.KITOBXON, address: { tumanId } } }),
       r.bookTransaction.count({
         where: { createdAt: { gte: monthStart }, user: { address: { tumanId } } }
       }),

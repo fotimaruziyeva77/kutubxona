@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState, ForbiddenState } from "@/components/ui/error-state";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useToast } from "@/components/ui/toast";
+import { DashboardPage, PageHeader } from "@/components/dashboard/ui";
 import { Icon } from "@/components/ui/icon";
 
 type PendingUser = {
@@ -70,6 +71,7 @@ const MIN_REASON = 3;
 
 export default function PendingUsersPage() {
   const t = useTranslations("PendingPanel");
+  const nav = useTranslations("DashboardNav.items");
   const qc = useQueryClient();
   const toast = useToast();
 
@@ -132,17 +134,12 @@ export default function PendingUsersPage() {
   }
 
   return (
-    <div className="max-w-5xl space-y-6 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            {t("title")}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {t("subtitle")}
-          </p>
-        </div>
-        {isLoading ? (
+    <DashboardPage>
+      <PageHeader
+        title={nav("pending")}
+        subtitle={t("subtitle")}
+        icon={Icon.pending}
+        action={isLoading ? (
           <Skeleton className="h-7 w-24 rounded-full" />
         ) : (
           !isError && (
@@ -151,7 +148,7 @@ export default function PendingUsersPage() {
             </span>
           )
         )}
-      </div>
+      />
 
       {isLoading ? (
         <SkeletonCardList count={3} />
@@ -293,6 +290,6 @@ export default function PendingUsersPage() {
           </p>
         )}
       </ConfirmModal>
-    </div>
+    </DashboardPage>
   );
 }

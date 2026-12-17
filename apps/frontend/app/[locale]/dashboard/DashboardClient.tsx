@@ -11,8 +11,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { fmtNumber } from "@/lib/format";
 import Link from "next/link";
-import { useLocale } from "next-intl";
-import { motion, useReducedMotion } from "motion/react";
+import { useLocale, useTranslations } from "next-intl";
 import { apiClient } from "@/lib/api-client";
 import { responseErrorMessage } from "@/lib/api-error";
 import { useAuthStore } from "@/store/auth.store";
@@ -21,7 +20,14 @@ import { Icon, ICON_SIZE, type LucideIcon } from "@/components/ui/icon";
 import { ALERT_TYPE_LABELS } from "@/lib/alert-types.const";
 import { SkeletonStatGrid } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
-import { fadeUp, staggerContainer } from "@/lib/motion";
+import {
+  BarRow,
+  DashboardPage,
+  PageHeader,
+  Panel,
+  StatCard,
+  StatGrid,
+} from "@/components/dashboard/ui";
 
 type NationalStats = {
   users: { total: number; active30d: number; newThisMonth: number; byGender: Record<string, number> };
@@ -72,9 +78,7 @@ async function fetchScopedStats(url: string): Promise<ScopedStats> {
 
 const fmt = (n: number) => fmtNumber(n);
 
-const TYPE_LABEL: Record<string, string> = {
-  GOV: "Davlat", SCH: "Maktab", UNI: "OTM", ORG: "Idora", MAH: "Mahalla",
-};
+const LIBRARY_TYPES = ["GOV", "SCH", "UNI", "ORG", "MAH"];
 
 const SEV_STYLE: Record<string, { wrap: string; icon: LucideIcon; tone: string }> = {
   HIGH: { wrap: "bg-red-50 border-red-200", icon: Icon.warning, tone: "text-red-600" },
@@ -84,6 +88,8 @@ const SEV_STYLE: Record<string, { wrap: string; icon: LucideIcon; tone: string }
 
 export default function DashboardClient({ initialStats }: { initialStats: NationalStats | null }) {
   const locale = useLocale();
+  const t = useTranslations("DashboardHome");
+  const nav = useTranslations("DashboardNav.items");
   const { user } = useAuthStore();
   const role = user?.role ?? "";
   const scopeKind: "national" | "viloyat" | "tuman" =
@@ -162,20 +168,16 @@ export default function DashboardClient({ initialStats }: { initialStats: Nation
   }
 
   const txGrowth = stats?.transactions.growth ?? 0;
+  const linkLabel = (key: string) => (key === "top100" ? t("top100") : nav(key));
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <DashboardPage>
       <PageHeader
-        title="Bosh panel"
-        subtitle="Milliy kitobxonlik ko'rsatkichlarining umumiy manzarasi"
+        title={nav("home")}
+        subtitle={t("subtitleNational")}
+        icon={Icon.household}
         action={
-          <Link
-            href={`/${locale}/dashboard/stats`}
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 motion-reduce:active:scale-100"
-          >
-            To'liq statistika
-            <Icon.next aria-hidden="true" size={ICON_SIZE.sm} />
-          </Link>
+          <FullStatsLink locale={locale} />
         }
       />
 
@@ -183,61 +185,57 @@ export default function DashboardClient({ initialStats }: { initialStats: Nation
         <SkeletonStatGrid count={4} />
       ) : statsError ? (
         <ErrorState
-          message={(statsErr as Error)?.message ?? "Statistikani yuklab bo'lmadi"}
+          message={(statsErr as Error)?.message ?? t("loadError")}
           onRetry={() => refetchStats()}
           isRetrying={statsFetching}
         />
       ) : (
         <>
-          {/* KPI kartalar — ketma-ket (stagger) kirish */}
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            animate="visible"
-            className="grid grid-cols-2 gap-4 lg:grid-cols-4"
-          >
-            <KpiCard
+          <StatGrid cols={4}>
+            <StatCard
               icon={Icon.readers}
-              label="Jami kitobxonlar"
+              label={t("readers")}
               value={stats ? fmt(stats.users.total) : "—"}
-              sub={stats ? `${fmt(stats.users.active30d)} faol (30 kun)` : ""}
+              sub={stats ? t("readersActive", { count: fmt(stats.users.active30d) }) : undefined}
             />
-            <KpiCard
+            <StatCard
               icon={Icon.library}
-              label="Jami kutubxonalar"
+              label={t("libraries")}
               value={stats ? fmt(stats.libraries.total) : "—"}
-              sub={stats ? `${fmt(stats.books.available)} kitob mavjud` : ""}
+              sub={stats ? t("booksAvailable", { count: fmt(stats.books.available) }) : undefined}
             />
-            <KpiCard
+            <StatCard
               icon={Icon.refresh}
-              label="Bu oy tranzaksiyalar"
+              label={t("txThisMonth")}
               value={stats ? fmt(stats.transactions.thisMonth) : "—"}
               trend={txGrowth}
-              sub={txGrowth !== 0 ? "o'tgan oyga nisbatan" : ""}
+              sub={txGrowth !== 0 ? t("vsLastMonth") : undefined}
             />
-            <KpiCard
+            <StatCard
               icon={Icon.index}
-              label="Milliy Reading Index"
-              value={stats ? `${stats.readingIndex.national}` : "—"}
-              sub="O'rtacha ball (30 kun)"
+              label={t("readingIndex")}
+              value={stats ? stats.readingIndex.national : "—"}
+              sub={t("readingIndexSub")}
             />
-          </motion.div>
+          </StatGrid>
 
           <div className="grid gap-6 lg:grid-cols-3">
             {/* Kutubxona tiplari */}
             {stats?.libraries.byType && (
-              <Panel title="Kutubxona tiplari" icon={Icon.library}>
+              <Panel title={t("byType")} icon={Icon.library}>
                 <div className="space-y-3">
+                  {stats.libraries.total === 0 && (
+                    <p className="text-sm text-slate-500">{t("noLibraries")}</p>
+                  )}
                   {Object.entries(stats.libraries.byType).map(([type, count]) => {
                     const pct = stats.libraries.total > 0
                       ? Math.round((count / stats.libraries.total) * 100) : 0;
                     return (
                       <BarRow
                         key={type}
-                        label={TYPE_LABEL[type] ?? type}
+                        label={LIBRARY_TYPES.includes(type) ? t(`types.${type}`) : type}
                         value={fmt(count)}
                         pct={pct}
-                        color="bg-brand-500"
                       />
                     );
                   })}
@@ -247,11 +245,11 @@ export default function DashboardClient({ initialStats }: { initialStats: Nation
 
             {/* Gender taqsimoti */}
             {stats?.users.byGender && (
-              <Panel title="Gender taqsimoti" icon={Icon.readers}>
+              <Panel title={t("gender")} icon={Icon.readers}>
                 <div className="space-y-4">
                   {[
-                    { key: "MALE", label: "Erkaklar", color: "bg-brand-500" },
-                    { key: "FEMALE", label: "Ayollar", color: "bg-pink-500" },
+                    { key: "MALE", label: t("male"), color: "bg-brand-500" },
+                    { key: "FEMALE", label: t("female"), color: "bg-pink-500" },
                   ].map(({ key, label, color }) => {
                     const count = stats.users.byGender[key] ?? 0;
                     const total = (stats.users.byGender.MALE ?? 0) + (stats.users.byGender.FEMALE ?? 0);
@@ -268,7 +266,7 @@ export default function DashboardClient({ initialStats }: { initialStats: Nation
                   })}
                 </div>
                 <div className="mt-4 flex justify-between border-t border-line pt-4 text-sm">
-                  <span className="text-slate-500">Yangi bu oy</span>
+                  <span className="text-slate-500">{t("newThisMonth")}</span>
                   <span className="inline-flex items-center gap-1 font-semibold text-green-600">
                     <Icon.trendUp aria-hidden="true" size={ICON_SIZE.xs} />
                     {fmt(stats.users.newThisMonth)}
@@ -278,10 +276,10 @@ export default function DashboardClient({ initialStats }: { initialStats: Nation
             )}
 
             {/* Tezkor havolalar */}
-            <Panel title="Tezkor havolalar" icon={Icon.sparkle}>
+            <Panel title={t("quickLinks")} icon={Icon.sparkle}>
               <div className="space-y-1.5">
                 {QUICK_LINKS.map((link) => (
-                  <QuickLink key={link.href} locale={locale} {...link} />
+                  <QuickLink key={link.href} locale={locale} {...link} label={linkLabel(link.name)} />
                 ))}
               </div>
             </Panel>
@@ -290,7 +288,7 @@ export default function DashboardClient({ initialStats }: { initialStats: Nation
       )}
 
       <AlertsBlock locale={locale} />
-    </div>
+    </DashboardPage>
   );
 }
 
@@ -316,25 +314,23 @@ function ScopedHome({
   onRetry: () => void;
   isRetrying: boolean;
 }) {
+  const t = useTranslations("DashboardHome");
+  const nav = useTranslations("DashboardNav.items");
+  const linkLabel = (key: string) => (key === "top100" ? t("top100") : nav(key));
   const tx = data?.transactions30d ?? data?.transactionsThisMonth ?? 0;
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <DashboardPage>
       <PageHeader
-        title="Bosh panel"
-        subtitle="Sizning hududingizdagi kitobxonlik ko'rsatkichlari"
+        title={nav("home")}
+        subtitle={t("subtitleRegion")}
+        icon={Icon.household}
         badge={
           regionName
-            ? { label: regionName, sub: scopeKind === "tuman" ? "tuman" : "viloyat" }
+            ? { label: regionName, sub: scopeKind === "tuman" ? t("scopeTuman") : t("scopeViloyat") }
             : undefined
         }
         action={
-          <Link
-            href={`/${locale}/dashboard/stats`}
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 motion-reduce:active:scale-100"
-          >
-            To'liq statistika
-            <Icon.next aria-hidden="true" size={ICON_SIZE.sm} />
-          </Link>
+          <FullStatsLink locale={locale} />
         }
       />
 
@@ -342,38 +338,47 @@ function ScopedHome({
         <SkeletonStatGrid count={4} />
       ) : isError ? (
         <ErrorState
-          message={errorMessage ?? "Statistikani yuklab bo'lmadi"}
+          message={errorMessage ?? t("loadError")}
           onRetry={onRetry}
           isRetrying={isRetrying}
         />
       ) : (
-        <motion.div
-          variants={staggerContainer}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-2 gap-4 lg:grid-cols-4"
-        >
-          <KpiCard icon={Icon.readers} label="Kitobxonlar" value={data ? fmt(data.users) : "—"} sub="hududingiz bo'yicha" />
-          <KpiCard icon={Icon.library} label="Kutubxonalar" value={data ? fmt(data.libraries) : "—"} sub="faol" />
-          <KpiCard icon={Icon.refresh} label="Tranzaksiyalar" value={data ? fmt(tx) : "—"} sub={scopeKind === "tuman" ? "bu oy" : "30 kun"} />
-          <KpiCard icon={Icon.index} label="Reading Index" value={data ? `${data.readingIndex}` : "—"} sub="o'rtacha ball (30 kun)" />
-        </motion.div>
+        <StatGrid cols={4}>
+          <StatCard icon={Icon.readers} label={t("readers")} value={data ? fmt(data.users) : "—"} />
+          <StatCard icon={Icon.library} label={t("libraries")} value={data ? fmt(data.libraries) : "—"} sub={t("active")} />
+          <StatCard icon={Icon.refresh} label={scopeKind === "tuman" ? t("txThisMonth") : t("tx30d")} value={data ? fmt(tx) : "—"} />
+          <StatCard icon={Icon.index} label={t("readingIndex")} value={data ? data.readingIndex : "—"} sub={t("readingIndexSub")} />
+        </StatGrid>
       )}
 
-      <Panel title="Tezkor havolalar" icon={Icon.sparkle}>
+      <Panel title={t("quickLinks")} icon={Icon.sparkle}>
         <div className="grid gap-1.5 sm:grid-cols-2">
           {SCOPED_QUICK_LINKS.map((link) => (
-            <QuickLink key={link.href} locale={locale} {...link} />
+            <QuickLink key={link.href} locale={locale} {...link} label={linkLabel(link.name)} />
           ))}
         </div>
       </Panel>
 
       <AlertsBlock locale={locale} />
-    </div>
+    </DashboardPage>
+  );
+}
+
+function FullStatsLink({ locale }: { locale: string }) {
+  const t = useTranslations("DashboardHome");
+  return (
+    <Link
+      href={`/${locale}/dashboard/stats`}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 motion-reduce:active:scale-100"
+    >
+      {t("fullStats")}
+      <Icon.next aria-hidden="true" size={ICON_SIZE.sm} />
+    </Link>
   );
 }
 
 function AlertsBlock({ locale }: { locale: string }) {
+  const t = useTranslations("DashboardHome");
   const { data: alerts = [] } = useQuery({
     queryKey: ["smart-alerts"],
     queryFn: fetchAlerts,
@@ -382,7 +387,7 @@ function AlertsBlock({ locale }: { locale: string }) {
   if (alerts.length === 0) return null;
   return (
     <Panel
-      title="Faol ogohlantirishlar"
+      title={t("activeAlerts")}
       icon={Icon.bell}
       badge={String(alerts.length)}
       action={
@@ -390,7 +395,7 @@ function AlertsBlock({ locale }: { locale: string }) {
           href={`/${locale}/dashboard/alerts`}
           className="text-xs font-medium text-brand-600 hover:underline"
         >
-          Barchasi
+          {t("all")}
         </Link>
       }
     >
@@ -425,161 +430,6 @@ function AlertsBlock({ locale }: { locale: string }) {
   );
 }
 
-// ── Qayta ishlatiladigan kichik komponentlar ────────────────────────────────
-
-function PageHeader({
-  title,
-  subtitle,
-  action,
-  badge,
-}: {
-  title: string;
-  subtitle?: string;
-  action?: React.ReactNode;
-  badge?: { label: string; sub: string };
-}) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
-        {badge && (
-          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-brand-700">
-            <Icon.map aria-hidden="true" size={ICON_SIZE.xs} />
-            {badge.label}
-            <span className="text-xs font-normal text-brand-400">{badge.sub}</span>
-          </span>
-        )}
-      </div>
-      {action}
-    </div>
-  );
-}
-
-function Panel({
-  title,
-  icon: PanelIcon,
-  badge,
-  action,
-  children,
-}: {
-  title: string;
-  icon?: LucideIcon;
-  badge?: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.section
-      variants={reduce ? undefined : fadeUp}
-      initial={reduce ? undefined : "hidden"}
-      whileInView={reduce ? undefined : "visible"}
-      viewport={{ once: true, margin: "-40px" }}
-      className="card-surface rounded-xl p-6"
-    >
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-          {PanelIcon && (
-            <PanelIcon aria-hidden="true" size={ICON_SIZE.sm} strokeWidth={1.75} className="text-slate-400" />
-          )}
-          {title}
-          {badge && (
-            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
-              {badge}
-            </span>
-          )}
-        </h2>
-        {action}
-      </div>
-      {children}
-    </motion.section>
-  );
-}
-
-function BarRow({
-  label,
-  value,
-  pct,
-  color,
-}: {
-  label: string;
-  value: string;
-  pct: number;
-  color: string;
-}) {
-  const reduce = useReducedMotion();
-  return (
-    <div>
-      <div className="mb-1 flex justify-between text-sm">
-        <span className="text-slate-600">{label}</span>
-        <span className="font-semibold text-slate-900">{value}</span>
-      </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-surface-sunken">
-        {/* Chiziq kenglikning 0 dan pct gacha o'sishi — ma'lumot "to'lyapti"
-            hissini beradi (DESIGN.md §10). Reduced-motion'da darhol to'liq. */}
-        <motion.div
-          className={`h-2 rounded-full ${color}`}
-          initial={reduce ? false : { width: 0 }}
-          whileInView={{ width: `${pct}%` }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function KpiCard({
-  icon: CardIcon,
-  label,
-  value,
-  sub,
-  trend,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  sub: string;
-  /** Foizli o'zgarish — musbat yashil, manfiy qizil o'q bilan. */
-  trend?: number;
-}) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.div
-      variants={reduce ? undefined : fadeUp}
-      whileHover={reduce ? undefined : { y: -2 }}
-      transition={{ duration: 0.15 }}
-      className="card-surface rounded-xl p-5 transition-shadow hover:shadow-md"
-    >
-      <div className="flex items-center justify-between">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-          <CardIcon aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} />
-        </span>
-        {typeof trend === "number" && trend !== 0 && (
-          <span
-            className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold ${
-              trend >= 0 ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
-            }`}
-          >
-            {trend >= 0 ? (
-              <Icon.trendUp aria-hidden="true" size={12} />
-            ) : (
-              <Icon.trendDown aria-hidden="true" size={12} />
-            )}
-            {Math.abs(trend)}%
-          </span>
-        )}
-      </div>
-      <p className="mt-3 text-2xl font-bold tabular-nums tracking-tight text-slate-900 sm:text-3xl">
-        {value}
-      </p>
-      <p className="mt-1 text-sm text-slate-500">{label}</p>
-      {sub && <p className="mt-0.5 text-xs text-slate-400">{sub}</p>}
-    </motion.div>
-  );
-}
-
 function QuickLink({
   locale,
   href,
@@ -611,20 +461,18 @@ function QuickLink({
   );
 }
 
-const QUICK_LINKS: { href: string; icon: LucideIcon; label: string }[] = [
-  { href: "dashboard/stats", icon: Icon.stats, label: "To'liq statistika paneli" },
-  { href: "dashboard/alerts", icon: Icon.bell, label: "Smart alertlar" },
-  { href: "dashboard/transactions", icon: Icon.refresh, label: "Kitob jarayonlari" },
-  { href: "dashboard/libraries", icon: Icon.library, label: "Kutubxonalar" },
-  { href: "top", icon: Icon.trophy, label: "Top-100 reyting" },
-  { href: "dashboard/users/pending", icon: Icon.pending, label: "Tasdiqlash kutmoqda" },
+// `name` — DashboardNav.items kaliti (menyudagi nom bilan bir xil).
+const QUICK_LINKS: { name: string; href: string; icon: LucideIcon }[] = [
+  { name: "libraries", href: "dashboard/libraries", icon: Icon.library },
+  { name: "transactions", href: "dashboard/transactions", icon: Icon.refresh },
+  { name: "pending", href: "dashboard/users/pending", icon: Icon.pending },
+  { name: "accounts", href: "dashboard/accounts", icon: Icon.shield },
+  { name: "top100", href: "top", icon: Icon.trophy },
 ];
 
-const SCOPED_QUICK_LINKS: { href: string; icon: LucideIcon; label: string }[] = [
-  { href: "dashboard/stats", icon: Icon.stats, label: "To'liq statistika paneli" },
-  { href: "dashboard/alerts", icon: Icon.bell, label: "Smart alertlar" },
-  { href: "dashboard/libraries", icon: Icon.library, label: "Kutubxonalar" },
-  { href: "dashboard/users/pending", icon: Icon.pending, label: "Tasdiqlash kutmoqda" },
-  { href: "dashboard/family", icon: Icon.family, label: "Oila reytingi" },
-  { href: "top", icon: Icon.trophy, label: "Top-100 reyting" },
+const SCOPED_QUICK_LINKS: { name: string; href: string; icon: LucideIcon }[] = [
+  { name: "libraries", href: "dashboard/libraries", icon: Icon.library },
+  { name: "families", href: "dashboard/family", icon: Icon.family },
+  { name: "alerts", href: "dashboard/alerts", icon: Icon.bell },
+  { name: "top100", href: "top", icon: Icon.trophy },
 ];

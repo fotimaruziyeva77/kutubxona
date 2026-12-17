@@ -67,7 +67,7 @@ describe("ClubController", () => {
     clubService = Object.fromEntries(
       [
         "createClub", "listClubs", "getInactiveClubs", "getClub", "updateClub",
-        "getClubMonitoring", "getGoalProgress", "getMembers", "addMember",
+        "assertClubReadable", "getClubMonitoring", "getGoalProgress", "getMembers", "addMember",
         "confirmParentConsent", "removeMember", "createDebate", "getDebates",
       ].map((m) => [m, jest.fn().mockResolvedValue({ ok: m })])
     );
@@ -158,38 +158,56 @@ describe("ClubController", () => {
   // ── Oddiy delegatsiya va default'lar ───────────────────────────────────────
   it("createClub / getClub / monitoring / goal-progress / members — to'g'ridan-to'g'ri delegatsiya", async () => {
     const body = { name: "Jadidlar", institutionId: "i1", leaderId: "u-leader", goal: 20 };
-    await controller.createClub(body);
-    expect(clubService.createClub).toHaveBeenCalledWith(body);
-    await controller.getClub("c1");
-    await controller.getMonitoring("c1");
-    await controller.getGoalProgress("c1");
-    await controller.getMembers("c1");
+    await controller.createClub(body, payload);
+    expect(clubService.createClub).toHaveBeenCalledWith(body, expectedActor);
+    await controller.getClub("c1", payload);
+    await controller.getMonitoring("c1", payload);
+    await controller.getGoalProgress("c1", payload);
+    await controller.getMembers("c1", payload);
     expect(clubService.getClub).toHaveBeenCalledWith("c1");
     expect(clubService.getClubMonitoring).toHaveBeenCalledWith("c1");
     expect(clubService.getGoalProgress).toHaveBeenCalledWith("c1");
-    expect(clubService.getMembers).toHaveBeenCalledWith("c1");
+    expect(clubService.getMembers).toHaveBeenCalledWith("c1", "ACTIVE");
+    await controller.getMembers("c1", payload, "PENDING");
+    expect(clubService.getMembers).toHaveBeenLastCalledWith("c1", "PENDING");
   });
 
   it("listClubs: limit/offset default 50/0, berilsa Number", async () => {
-    await controller.listClubs();
+    await controller.listClubs(payload);
     expect(clubService.listClubs).toHaveBeenCalledWith({
       institutionId: undefined, tumanId: undefined, status: undefined, limit: 50, offset: 0,
-    });
-    await controller.listClubs("i1", "t1", "ACTIVE", "10", "20");
+    }, expectedActor);
+    await controller.listClubs(payload, "i1", "t1", "ACTIVE", "10", "20");
     expect(clubService.listClubs).toHaveBeenLastCalledWith({
       institutionId: "i1", tumanId: "t1", status: "ACTIVE", limit: 10, offset: 20,
-    });
+    }, expectedActor);
   });
 
   it("getInactiveClubs: default 45 kun (TZ §7.2 — klub 45 kun debat o'tkazmasa)", async () => {
-    await controller.getInactiveClubs("t1");
-    expect(clubService.getInactiveClubs).toHaveBeenCalledWith("t1", 45);
-    await controller.getInactiveClubs("t1", "30");
-    expect(clubService.getInactiveClubs).toHaveBeenLastCalledWith("t1", 30);
+    await controller.getInactiveClubs(payload, "t1");
+    expect(clubService.getInactiveClubs).toHaveBeenCalledWith("t1", 45, expectedActor);
+    await controller.getInactiveClubs(payload, "t1", "30");
+    expect(clubService.getInactiveClubs).toHaveBeenLastCalledWith("t1", 30, expectedActor);
+  });
+
+  it("ID bo'yicha o'qish: klub doirada bo'lmasa ma'lumot so'ralmaydi", async () => {
+    clubService.assertClubReadable.mockRejectedValue(new BadRequestException("doira"));
+    for (const read of [
+      () => controller.getClub("c9", payload),
+      () => controller.getMonitoring("c9", payload),
+      () => controller.getGoalProgress("c9", payload),
+      () => controller.getMembers("c9", payload),
+      () => controller.getDebates("c9", payload),
+    ]) {
+      await expect(read()).rejects.toThrow("doira");
+    }
+    expect(clubService.assertClubReadable).toHaveBeenCalledWith(expectedActor, "c9");
+    expect(clubService.getMembers).not.toHaveBeenCalled();
+    expect(clubService.getClubMonitoring).not.toHaveBeenCalled();
   });
 
   it("getDebates delegatsiya (clubId uzatiladi)", async () => {
-    await controller.getDebates("c1", "2026-01-01", "2026-02-01", "5");
+    await controller.getDebates("c1", payload, "2026-01-01", "2026-02-01", "5");
     expect(clubService.getDebates).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(clubService.getDebates.mock.calls[0])).toContain("c1");
   });

@@ -7,7 +7,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { apiClient } from "@/lib/api-client";
 import { getViloyatlar, getTumanlar } from "@/lib/api/geo";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
-import { PageHeader, StatCard, RankMedal, StatGrid } from "@/components/dashboard/ui";
+import { DashboardPage, PageHeader, RankMedal, StatCard, StatGrid } from "@/components/dashboard/ui";
 import { ErrorState, ForbiddenState } from "@/components/ui/error-state";
 import type { StatTone } from "@/components/dashboard/ui";
 
@@ -39,6 +39,7 @@ interface FamilyStats {
 
 export default function DashboardFamilyPage() {
   const t = useTranslations("FamilyPanel");
+  const nav = useTranslations("DashboardNav.items");
   const { user } = useAuthStore();
   const qc = useQueryClient();
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
@@ -123,9 +124,9 @@ export default function DashboardFamilyPage() {
   };
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <DashboardPage>
       <PageHeader
-        title={t("title")}
+        title={nav("families")}
         subtitle={t("subtitle")}
         icon={Icon.family}
         action={
@@ -289,6 +290,6 @@ export default function DashboardFamilyPage() {
       <div className="text-xs text-slate-400 bg-surface-muted rounded-xl p-3 border border-line">
         <strong>{t("noteLabel")}</strong> {t("noteText")}
       </div>
-    </div>
+    </DashboardPage>
   );
 }

@@ -16,7 +16,7 @@ import { AgeBreakdownChart } from "@/components/charts/AgeBreakdownChart";
 import { GenreTrendChart } from "@/components/charts/GenreTrendChart";
 import { ShortageTab as ShortageTabComponent, type ShortageItem as NewShortageItem } from "@/components/stats/ShortageTab";
 import { Icon, ICON_SIZE, type LucideIcon } from "@/components/ui/icon";
-import { PageHeader } from "@/components/dashboard/ui";
+import { DashboardPage, PageHeader } from "@/components/dashboard/ui";
 import { motion, useReducedMotion } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 
@@ -123,6 +123,7 @@ type TabKey =
 
 export default function StatsPage() {
   const t = useTranslations("StatsPanel");
+  const nav = useTranslations("DashboardNav.items");
   const { user } = useAuthStore();
   const role = user?.role ?? "";
   const isSuper = role === "SUPER_ADMIN";
@@ -216,9 +217,9 @@ export default function StatsPage() {
       : undefined;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <DashboardPage>
       <PageHeader
-        title={t("title")}
+        title={nav("stats")}
         subtitle={t("subtitle")}
         icon={Icon.stats}
         badge={
@@ -342,7 +343,7 @@ export default function StatsPage() {
           scopeId={eff.kind === "national" ? undefined : eff.id || undefined}
         />
       )}
-    </div>
+    </DashboardPage>
   );
 }
 

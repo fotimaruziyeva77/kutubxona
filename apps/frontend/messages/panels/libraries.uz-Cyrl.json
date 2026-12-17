@@ -20,8 +20,8 @@
       "actions": "Амаллар"
     },
     "actions": {
-      "approveTuman": "Туман даражасида тасдиқлаш",
-      "approveSuper": "Супер админ тасдиғи",
+      "approveTuman": "1. Туман даражасида тасдиқлаш",
+      "approveSuper": "2. Супер админ тасдиғи",
       "freeze": "Музлат",
       "unfreeze": "Очиш",
       "inventory": "Инвентар",
@@ -68,6 +68,9 @@
       "workHoursPlaceholder": "09:00-18:00, Ду-Ш",
       "saving": "Сақланмоқда…",
       "create": "Яратиш"
-    }
+    },
+    "approvedTuman": "1-қадам тасдиқланди. Энди 2-қадамни босинг.",
+    "approvedSuper": "Кутубхона фаоллаштирилди",
+    "approveError": "Тасдиқлаб бўлмади"
   }
 }

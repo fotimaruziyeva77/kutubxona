@@ -20,8 +20,8 @@
       "actions": "Ámeller"
     },
     "actions": {
-      "approveTuman": "Rayon dárejesinde tastıyıqlaw",
-      "approveSuper": "Super admin tastıyıǵı",
+      "approveTuman": "1. Rayon dárejesinde tastıyıqlaw",
+      "approveSuper": "2. Super admin tastıyıǵı",
       "freeze": "Muzlatıw",
       "unfreeze": "Ashıw",
       "inventory": "Inventar",
@@ -68,6 +68,9 @@
       "workHoursPlaceholder": "09:00-18:00, Dú-Sh",
       "saving": "Saqlanbaqta…",
       "create": "Jaratıw"
-    }
+    },
+    "approvedTuman": "1-qádem tastıyıqlandı. Endi 2-qádemdi basıń.",
+    "approvedSuper": "Kitapxana aktivlestirildi",
+    "approveError": "Tastıyıqlap bolmadı"
   }
 }

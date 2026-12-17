@@ -15,6 +15,7 @@ import { BookRow } from "@/components/books/BookCard";
 import { ErrorState } from "@/components/ui/error-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
+import { DashboardPage, PageHeader } from "@/components/dashboard/ui";
 import { USER_STATUS_LABELS, TRANSACTION_STATUS_LABELS, label } from "@/lib/labels.const";
 
 // ── API funksiyalar ──────────────────────────────────────────────────────────
@@ -125,6 +126,7 @@ type Tab = "issue" | "brons" | "borrowed" | "overdue";
 
 export default function TransactionsPage() {
   const t = useTranslations("TxPanel");
+  const nav = useTranslations("DashboardNav.items");
   const qc = useQueryClient();
   const { user } = useAuthStore();
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
@@ -262,7 +264,7 @@ export default function TransactionsPage() {
     iso ? new Date(iso).toLocaleDateString("uz-UZ") : "—";
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <DashboardPage className="space-y-0">
       {/* Toast */}
       {toast && (
         <div
@@ -287,17 +289,13 @@ export default function TransactionsPage() {
         </div>
       )}
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-            <Icon.refresh aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("title")}</h1>
-            <p className="mt-1 text-sm text-slate-500">{t("subtitle")}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
+      <PageHeader
+        className="mb-6"
+        title={nav("transactions")}
+        subtitle={t("subtitle")}
+        icon={Icon.refresh}
+        action={
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setShowRegister(true)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
@@ -305,20 +303,26 @@ export default function TransactionsPage() {
             <Icon.add aria-hidden="true" size={ICON_SIZE.sm} />
             {t("newReader")}
           </button>
-          <label htmlFor="tx-lib-select" className="sr-only">{t("selectLibraryLabel")}</label>
-          <select
-            id="tx-lib-select"
-            value={selectedLib}
-            onChange={(e) => setSelectedLib(e.target.value)}
-            className="border border-line-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 min-w-[220px]"
-          >
-            <option value="">{t("selectLibraryPlaceholder")}</option>
-            {libraries.map((l) => (
-              <option key={l.id} value={l.id}>{l.name}</option>
-            ))}
-          </select>
+          {/* Bitta kutubxonali xodimga tanlov kerak emas */}
+          {libraries.length !== 1 && (
+            <>
+              <label htmlFor="tx-lib-select" className="sr-only">{t("selectLibraryLabel")}</label>
+              <select
+                id="tx-lib-select"
+                value={selectedLib}
+                onChange={(e) => setSelectedLib(e.target.value)}
+                className="border border-line-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 min-w-[220px]"
+              >
+                <option value="">{t("selectLibraryPlaceholder")}</option>
+                {libraries.map((l) => (
+                  <option key={l.id} value={l.id}>{l.name}</option>
+                ))}
+              </select>
+            </>
+          )}
         </div>
-      </div>
+        }
+      />
 
       {!selectedLib ? (
         <div className="bg-blue-50 border border-brand-200 rounded-xl p-8 text-center text-brand-700 text-sm">
@@ -669,7 +673,7 @@ export default function TransactionsPage() {
       )}
 
       {credModal && <ReaderCredModal {...credModal} onClose={() => setCredModal(null)} />}
-    </div>
+    </DashboardPage>
   );
 }
 

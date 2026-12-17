@@ -12,7 +12,7 @@
     "points": "{value} ball",
     "tabs": {
       "overview": "Ulıwma",
-      "students": "Oqıwshılar",
+      "students": "Dizim",
       "rankings": "Reyting"
     },
     "pdf": {
@@ -32,9 +32,9 @@
       "errorTitle": "Statistika júklenbedi",
       "errorMessage": "Mektep statistikasın alıp bolmadı. Internet baylanısın tekserip, qayta urınıp kóriń.",
       "totalStudents": "Barlıq oqıwshılar",
-      "activeCount": "{count} aktiv",
+      "activeCount": "{count} tastıyıqlanǵan",
       "coverage": "Qamtıw dárejesi",
-      "coverageSub": "Aktiv / Barlıǵı",
+      "coverageSub": "Tastıyıqlanǵan / barlıǵı",
       "avgRi": "Ortasha oqıw indeksi",
       "avgRiSub": "Oqıwshılar ortashası",
       "goal20": "20 kitap maqseti",

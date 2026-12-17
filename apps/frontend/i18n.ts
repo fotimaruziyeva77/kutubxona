@@ -40,6 +40,7 @@ const PANEL_MODULES = [
   "landingV2",
   "systemUpdate",
   "catalog",
+  "dashboardNav",
 ] as const;
 
 async function loadPanel(name: string, locale: string): Promise<Record<string, unknown>> {

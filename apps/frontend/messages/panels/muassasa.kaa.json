@@ -1,20 +1,12 @@
 {
   "MuassasaPanel": {
-    "title": "Mákeme paneli",
-    "subtitle": "Óz kitapxanańızdı basqarıw, fond hám paydalanıwshılardı qadaǵalaw",
+    "subtitle": "Kitapxanańızdıń búgingi jaǵdayı",
     "types": {
       "GOV": "Mámleket",
       "SCH": "Mektep",
       "UNI": "JOO",
       "ORG": "Mákeme",
       "MAH": "Máhálle"
-    },
-    "userTypes": {
-      "CITIZEN": "Puqara",
-      "STUDENT_SCHOOL": "Oqıwshı",
-      "STUDENT_UNIVERSITY": "Student",
-      "GOVERNMENT_EMPLOYEE": "Mámleket xızmetkeri",
-      "TEACHER": "Oqıtıwshı"
     },
     "subStatus": {
       "TRIAL": "Sınaw (30 kún)",
@@ -44,16 +36,13 @@
       "totalBooks": "Barlıq kitaplar",
       "available": "Bar",
       "borrowed": "Berilgen",
-      "genres": "Túrler"
+      "overdue": "Múddeti ótken"
     },
     "subscription": {
       "title": "Jazılıw jaǵdayı",
-      "plan": "Tarif:",
-      "start": "Baslanıwı:",
       "end": "Tamamlanıwı:",
-      "trialEnds": "Sınaw múddeti tamamlanadı:",
-      "pendingNote": "Tólem kútilmekte. Faktura elektron pochtańızǵa jiberildi.",
-      "notFound": "Jazılıw maǵlıwmatı tabılmadı"
+      "notFound": "Jazılıw maǵlıwmatı tabılmadı",
+      "details": "Tolıǵıraq"
     },
     "inventory": {
       "loadError": "Inventarizaciya esabatın júklep bolmadı — betti jańalap kóriń.",
@@ -64,20 +53,6 @@
       "available": "Bar",
       "borrowed": "Berilgen",
       "discrepancy": "Parq"
-    },
-    "fund": {
-      "title": "Kitap fondı",
-      "summary": "{titles} atama, barlıǵı {copies} nusqa",
-      "errorTitle": "Fond júklenbedi",
-      "errorMessage": "Bul fond bos degeni EMES. Qayta urınıp kóriń.",
-      "empty": "Fond bos",
-      "total": "Barlıǵı {count}",
-      "available": "Bar {count}",
-      "badgeNone": "Bar emes",
-      "badgeLow": "Az qaldı",
-      "badgeAvailable": "Bar",
-      "moreHidden": "{count} kitap kórsetilmedi —",
-      "goToBooks": "Kitap fondı betine ótiw"
     },
     "editInfo": {
       "button": "Ózgertiw",
@@ -102,15 +77,10 @@
       "errCoord": "Koordinata san bolıwı kerek (keńlik ±90, uzınlıq ±180)",
       "errCoordPair": "Keńlik hám uzınlıq birge kiritiledi"
     },
-    "pending": {
-      "title": "Tastıyıqlawdı kútip atırǵanlar",
-      "countBadge": "{count} adam",
-      "loadError": "Arzalar dizimin júklep bolmadı — bul arza joq degeni EMES. Betti jańalań.",
-      "empty": "Tastıyıqlaw ushın jańa arza joq",
-      "unknownName": "Belgisiz",
-      "appliedAt": "Arza: {date}",
-      "approve": "Tastıyıqlaw",
-      "reject": "Biykarlaw"
+    "quick": {
+      "issue": "Kitap beriw yamasa qaytarıw",
+      "books": "Kitap qosıw",
+      "pending": "Jańa arzalar"
     }
   }
 }

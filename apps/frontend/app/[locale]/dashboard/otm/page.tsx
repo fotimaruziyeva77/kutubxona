@@ -156,6 +156,7 @@ export default function OtmDashboardPage() {
   // va foydalanuvchining tili uz-Latn ga qaytardi.
   const locale = useLocale();
   const t = useTranslations("OtmPanel");
+  const nav = useTranslations("DashboardNav.items");
   const { user } = useCurrentUser();
   const qc = useQueryClient();
   const isSuperAdmin = (user as any)?.role === "SUPER_ADMIN";
@@ -269,7 +270,7 @@ export default function OtmDashboardPage() {
   return (
     <DashboardPage>
       <PageHeader
-        title={t("title")}
+        title={isSuperAdmin ? nav("universities") : nav("universityStudents")}
         subtitle={stats?.name ?? t("subtitle")}
         icon={Icon.university}
         action={

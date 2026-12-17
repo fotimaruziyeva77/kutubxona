@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
+import { DashboardPage, PageHeader } from "@/components/dashboard/ui";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
 // Plan 05-05 T3 — single-source-of-truth vocabulary mirrors backend
 // ALERT_TYPES. Replaces inline string literals like "INACTIVE_LIBRARY"
@@ -64,6 +65,7 @@ const sevLabel = (t: ReturnType<typeof useTranslations>, sev: string) =>
 
 export default function AlertsPage() {
   const t = useTranslations("AlertsPanel");
+  const nav = useTranslations("DashboardNav.items");
   const [filterSev, setFilterSev] = useState<string>("all");
   const [filterType, setFilterType] = useState<string>("all");
   // Per-row in-flight id. Previously the button keyed its disabled/greyed
@@ -145,13 +147,12 @@ export default function AlertsPage() {
   for (let p = winStart; p <= winEnd; p++) pageNums.push(p);
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl">
-      <div className="flex items-center justify-between">
-        <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Icon.bell aria-hidden="true" size={ICON_SIZE.md} strokeWidth={1.75} /></span>{t("title")}</h1>
-        <div className="text-sm text-slate-500">
-          {t("activeCount", { count: alerts.length })}
-        </div>
-      </div>
+    <DashboardPage>
+      <PageHeader
+        title={nav("alerts")}
+        subtitle={t("activeCount", { count: alerts.length })}
+        icon={Icon.bell}
+      />
 
       {/* Statistika */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -346,6 +347,6 @@ export default function AlertsPage() {
       <p className="text-xs text-slate-400 text-center">
         {t("footer")}
       </p>
-    </div>
+    </DashboardPage>
   );
 }

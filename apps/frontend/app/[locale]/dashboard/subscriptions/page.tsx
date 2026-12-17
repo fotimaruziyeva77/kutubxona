@@ -217,6 +217,7 @@ function ReasonDialog({ open, action, onClose, onConfirm }: ReasonDialogProps) {
 
 export default function AdminSubscriptionsPage() {
   const t = useTranslations("SubsPanel");
+  const nav = useTranslations("DashboardNav.items");
   const { user } = useAuthStore();
   const [statusFilter, setStatusFilter] = useState("");
   const [dialogState, setDialogState] = useState<{
@@ -271,7 +272,7 @@ export default function AdminSubscriptionsPage() {
   return (
     <DashboardPage>
       <PageHeader
-        title={t("title")}
+        title={nav("subscriptions")}
         subtitle={t("subtitle")}
         icon={Icon.checklist}
       />

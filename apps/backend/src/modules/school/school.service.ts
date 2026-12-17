@@ -4,12 +4,27 @@ import { PrismaService } from "../../infra/prisma/prisma.service";
 import { PrismaReplicaService } from "../../infra/prisma/prisma-replica.service";
 import { CacheService } from "../../infra/cache/cache.service";
 import { RedisLockService } from "../../infra/cache/redis-lock.service";
-import { InstitutionType } from "@prisma/client";
+import { InstitutionType, UserType } from "@prisma/client";
 import {
   assertInstitutionInScope,
   type InstitutionScopedUser,
 } from "../../common/utils/admin-scope.util";
 import { K_ANONYMITY_THRESHOLD } from "../../common/utils/k-anonymity.const";
+
+/**
+ * "O'quvchi" — FAQAT STUDENT_SCHOOL turidagi foydalanuvchi.
+ *
+ * `schoolId` direktor, kutubxonachi va o'qituvchida ham bor: turga
+ * qaramay sanalganda o'quvchisi yo'q maktab "2 o'quvchi, qamrov 100%"
+ * ko'rsatardi. Har bir o'quvchi hisobi shu shart orqali o'tadi.
+ */
+const studentsOf = (institutionId: string) => ({
+  schoolId: institutionId,
+  type: UserType.STUDENT_SCHOOL,
+});
+
+/** Yillik kitob maqsadi — panel, PQ-9 hisoboti va klub bir xil raqamda. */
+const ANNUAL_BOOK_GOAL = 20;
 
 @Injectable()
 export class SchoolService {
@@ -72,6 +87,8 @@ export class SchoolService {
   }
 
   async listInstitutions(filters: {
+    /** Faqat shu muassasalar (MUASSASA_ADMIN o'zinikinigina ko'radi). */
+    ids?: string[];
     type?: InstitutionType;
     tumanId?: string;
     viloyatId?: string;
@@ -80,6 +97,7 @@ export class SchoolService {
   }) {
     const { type, tumanId, viloyatId, limit = 50, offset = 0 } = filters;
     const where = {
+      ...(filters.ids && { id: { in: filters.ids } }),
       ...(type && { type }),
       ...(tumanId && { tumanId }),
       ...(viloyatId && { viloyatId })
@@ -123,11 +141,10 @@ export class SchoolService {
     const cacheKey = `school:stats:${institutionId}`;
     return this.cache.remember(cacheKey, 300, async () => {
 
-      // O'quvchilar (STUDENT_SCHOOL turi va schoolId = institutionId)
       const [totalStudents, activeStudents, pendingStudents] = await Promise.all([
-        this.r.user.count({ where: { schoolId: institutionId } }),
-        this.r.user.count({ where: { schoolId: institutionId, status: "ACTIVE" } }),
-        this.r.user.count({ where: { schoolId: institutionId, status: "PENDING" } })
+        this.r.user.count({ where: studentsOf(institutionId) }),
+        this.r.user.count({ where: { ...studentsOf(institutionId), status: "ACTIVE" } }),
+        this.r.user.count({ where: { ...studentsOf(institutionId), status: "PENDING" } })
       ]);
 
       // O'rtacha Reading Index
@@ -141,28 +158,36 @@ export class SchoolService {
         ) latest_ri ON ri."userId" = latest_ri."userId" AND ri."calculatedAt" = latest_ri.latest
         INNER JOIN "User" u ON u.id = ri."userId"
         WHERE u."schoolId" = ${institutionId}
+          AND u.type = 'STUDENT_SCHOOL'
           AND u.status = 'ACTIVE'
       `;
       const avgRi = Number(avgRiRaw[0]?.avg ?? 0);
 
-      // 10 kitob maqsadi progresi — necha o'quvchi 10+ kitob o'qigan (yil ichida)
+      // Yillik maqsad — necha o'quvchi yil ichida 20+ kitob o'qigan.
+      // Guruhlash ICHKI so'rovda: ilgari tashqi COUNT ham GROUP BY bilan edi,
+      // ya'ni har o'quvchiga bitta "1" qator qaytib, natija doim 0 yoki 1 edi.
       const yearStart = new Date(new Date().getFullYear(), 0, 1);
-      const studentsWithTenBooks = await this.r.$queryRaw<[{ count: bigint }]>`
-        SELECT COUNT(DISTINCT bt."userId") as count
-        FROM "BookTransaction" bt
-        INNER JOIN "User" u ON u.id = bt."userId"
-        WHERE u."schoolId" = ${institutionId}
-          AND bt.status = 'RETURNED'
-          AND bt."returnedAt" >= ${yearStart}
-        GROUP BY bt."userId"
-        HAVING COUNT(*) >= 10
+      const goalAchievers = await this.r.$queryRaw<[{ count: bigint }]>`
+        SELECT COUNT(*) as count
+        FROM (
+          SELECT bt."userId"
+          FROM "BookTransaction" bt
+          INNER JOIN "User" u ON u.id = bt."userId"
+          WHERE u."schoolId" = ${institutionId}
+            AND u.type = 'STUDENT_SCHOOL'
+            AND u.status = 'ACTIVE'
+            AND bt.status = 'RETURNED'
+            AND bt."returnedAt" >= ${yearStart}
+          GROUP BY bt."userId"
+          HAVING COUNT(*) >= ${ANNUAL_BOOK_GOAL}
+        ) achieved
       `;
-      const achievedGoal = Number(studentsWithTenBooks[0]?.count ?? 0);
+      const achievedGoal = Number(goalAchievers[0]?.count ?? 0);
 
       // Sinf bo'yicha faollik (schoolClass field)
       const classBuckets = await this.r.user.groupBy({
         by: ["schoolClass"],
-        where: { schoolId: institutionId, status: "ACTIVE", schoolClass: { not: null } },
+        where: { ...studentsOf(institutionId), status: "ACTIVE", schoolClass: { not: null } },
         _count: { id: true }
       });
 
@@ -175,7 +200,7 @@ export class SchoolService {
       const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
       const monthlyTransactions = await this.r.bookTransaction.count({
         where: {
-          user: { schoolId: institutionId },
+          user: studentsOf(institutionId),
           createdAt: { gte: monthStart }
         }
       });
@@ -194,7 +219,7 @@ export class SchoolService {
         students: { total: totalStudents, active: activeStudents, pending: pendingStudents },
         coverageRate,
         avgRi: Math.round(avgRi * 10) / 10,
-        goalAchievement: { target: 10, achieved: achievedGoal, rate: goalRate },
+        goalAchievement: { target: ANNUAL_BOOK_GOAL, achieved: achievedGoal, rate: goalRate },
         activeClubs,
         monthlyTransactions,
         classBuckets: classBuckets.map((c) => ({ class: c.schoolClass, count: c._count.id }))
@@ -226,7 +251,7 @@ export class SchoolService {
 
     const { schoolClass, status, limit = 50, offset = 0 } = filters;
     const where: any = {
-      schoolId: institutionId,
+      ...studentsOf(institutionId),
       ...(schoolClass && { schoolClass }),
       ...(status && { status }),
     };
@@ -237,7 +262,18 @@ export class SchoolService {
         skip: offset,
         take: limit,
         orderBy: [{ schoolClass: "asc" }, { name: "asc" }],
-        include: {
+        // `include` butun qatorni (passwordHash, pinfl ham) javobga chiqarardi —
+        // panelga keragi aniq sanab o'tiladi.
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          sifatId: true,
+          dob: true,
+          schoolClass: true,
+          status: true,
+          trustScore: true,
+          createdAt: true,
           readingIndex: {
             orderBy: { calculatedAt: "desc" },
             take: 1,
@@ -283,7 +319,7 @@ export class SchoolService {
       // groupBy by (schoolClass, status) — collapse into per-class buckets in JS.
       const rows = await this.r.user.groupBy({
         by: ["schoolClass", "status"],
-        where: { schoolId: institutionId, schoolClass: { not: null } },
+        where: { ...studentsOf(institutionId), schoolClass: { not: null } },
         _count: { id: true },
       });
 
@@ -315,6 +351,7 @@ export class SchoolService {
           ) latest_ri ON ri."userId" = latest_ri."userId" AND ri."calculatedAt" = latest_ri.latest
           INNER JOIN "User" u ON u.id = ri."userId"
           WHERE u."schoolId" = ${institutionId}
+            AND u.type = 'STUDENT_SCHOOL'
             AND u.status = 'ACTIVE'
             AND u."schoolClass" IS NOT NULL
           GROUP BY u."schoolClass"
@@ -443,7 +480,7 @@ export class SchoolService {
   async getClassList(institutionId: string) {
     const classes = await this.r.user.groupBy({
       by: ["schoolClass"],
-      where: { schoolId: institutionId, schoolClass: { not: null } },
+      where: { ...studentsOf(institutionId), schoolClass: { not: null } },
       _count: { id: true },
       orderBy: { schoolClass: "asc" }
     });
@@ -593,14 +630,16 @@ export class SchoolService {
       where: {
         institutionId,
         status: "ACTIVE",
+        // Yangi ochilgan klub hali "faolsiz" emas
+        createdAt: { lt: inactiveCutoff },
         debates: { none: { heldAt: { gte: inactiveCutoff } } },
       },
-      select: { id: true, name: true, debates: { take: 1, orderBy: { heldAt: "desc" }, select: { heldAt: true } } },
+      select: { id: true, name: true, createdAt: true, debates: { take: 1, orderBy: { heldAt: "desc" }, select: { heldAt: true } } },
     });
 
     // Bu chorakda eng faol o'quvchilar
     const topStudents = await this.r.user.findMany({
-      where: { schoolId: institutionId, status: "ACTIVE" },
+      where: { ...studentsOf(institutionId), status: "ACTIVE" },
       orderBy: { trustScore: "desc" },
       take: 5,
       select: { name: true, schoolClass: true, trustScore: true }
@@ -612,7 +651,7 @@ export class SchoolService {
     });
 
     // Goal achievement aggregate across school
-    const target = 20; // hardcoded per CLAUDE.md §VII (D-Q2)
+    const target = ANNUAL_BOOK_GOAL; // CLAUDE.md §VII (D-Q2)
     const totalAchieved = stats.goalAchievement.achieved;
     const totalActiveStudents = stats.students.active;
     const goalAchievement = {
@@ -649,13 +688,11 @@ export class SchoolService {
             : null,
         })),
         inactiveClubs: inactiveClubs.map((c) => {
-          const last = c.debates[0]?.heldAt ?? null;
-          const daysSince = last
-            ? Math.floor((Date.now() - last.getTime()) / 86_400_000)
-            : Infinity;
+          // Debat bo'lmagan bo'lsa ochilgan kunidan (ilgari PDF ga "999 kun" yozilardi)
+          const since = c.debates[0]?.heldAt ?? c.createdAt;
           return {
             name: c.name,
-            daysSince: daysSince === Infinity ? 999 : daysSince,
+            daysSince: Math.floor((Date.now() - since.getTime()) / 86_400_000),
           };
         }),
       },

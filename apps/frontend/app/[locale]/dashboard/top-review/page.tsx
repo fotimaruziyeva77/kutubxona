@@ -17,6 +17,7 @@
  * the sidebar layout also hides the link for non-SUPER_ADMIN users).
  */
 
+import { DashboardPage } from "@/components/dashboard/ui";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -155,7 +156,7 @@ export default function TopReviewPage() {
   const entries = data?.entries ?? [];
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl">
+    <DashboardPage>
       {toast && (
         <div className="fixed bottom-4 right-4 z-50 bg-brand-600 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium">
           {toast}
@@ -164,7 +165,7 @@ export default function TopReviewPage() {
 
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {t("title")}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -312,6 +313,6 @@ export default function TopReviewPage() {
           </table>
         </div>
       )}
-    </div>
+    </DashboardPage>
   );
 }

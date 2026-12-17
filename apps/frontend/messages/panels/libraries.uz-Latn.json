@@ -20,8 +20,8 @@
       "actions": "Amallar"
     },
     "actions": {
-      "approveTuman": "Tuman darajasida tasdiqlash",
-      "approveSuper": "Super admin tasdiqi",
+      "approveTuman": "1. Tuman darajasida tasdiqlash",
+      "approveSuper": "2. Super admin tasdiqi",
       "freeze": "Muzlat",
       "unfreeze": "Ochish",
       "inventory": "Inventar",
@@ -68,6 +68,9 @@
       "workHoursPlaceholder": "09:00-18:00, Du-Sh",
       "saving": "Saqlanmoqda…",
       "create": "Yaratish"
-    }
+    },
+    "approvedTuman": "1-qadam tasdiqlandi. Endi 2-qadamni bosing.",
+    "approvedSuper": "Kutubxona faollashtirildi",
+    "approveError": "Tasdiqlab bo'lmadi"
   }
 }

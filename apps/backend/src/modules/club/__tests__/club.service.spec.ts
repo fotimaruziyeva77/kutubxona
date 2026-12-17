@@ -10,6 +10,7 @@ import { CacheService } from "../../../infra/cache/cache.service";
 const mockPrisma = {
   institution: { findUnique: jest.fn() },
   club: {
+    findFirst: jest.fn(),
     create: jest.fn(),
     findUnique: jest.fn(),
     findMany: jest.fn(),
@@ -159,8 +160,79 @@ describe("ClubService", () => {
       mockPrisma.institution.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.createClub({ name: "K", institutionId: "bad-id", leaderId: "l" })
+        service.createClub({ name: "Klub", institutionId: "bad-id", leaderId: "l" })
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe("createClub — doira va tekshiruvlar", () => {
+    const director = makeActor({ id: "dir-1", role: UserRole.MUASSASA_ADMIN, schoolId: "inst-1" });
+    const school = (id: string) => ({ id, type: "MAKTAB", tumanId: "t", viloyatId: "v" });
+
+    it("direktor o'z maktabida ochadi, rahbar ko'rsatilmasa o'zi rahbar", async () => {
+      mockPrisma.institution.findUnique.mockResolvedValue(school("inst-1"));
+      mockPrisma.club.create.mockResolvedValue(makeClub());
+      await service.createClub({ name: "  Jadidlar  ", institutionId: "inst-1" }, director);
+      expect(mockPrisma.club.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ name: "Jadidlar", leaderId: "dir-1", goal: 20 }),
+      });
+    });
+
+    it("direktor begona maktabda klub ocholmaydi", async () => {
+      mockPrisma.institution.findUnique.mockResolvedValue(school("inst-2"));
+      await expect(
+        service.createClub({ name: "Jadidlar", institutionId: "inst-2" }, director)
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.club.create).not.toHaveBeenCalled();
+    });
+
+    it("bo'sh nom va noto'g'ri maqsad rad etiladi", async () => {
+      await expect(service.createClub({ name: " ", institutionId: "inst-1" }, director)).rejects.toThrow(BadRequestException);
+      await expect(service.createClub({ name: "Klub", institutionId: "inst-1", goal: 0 }, director)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe("ko'rish doirasi (clubScope)", () => {
+    beforeEach(() => {
+      mockPrisma.club.findMany.mockResolvedValue([]);
+      mockPrisma.club.count.mockResolvedValue(0);
+    });
+    const whereOf = () => mockPrisma.club.findMany.mock.calls[0][0].where;
+
+    it("direktor faqat o'z muassasasi klublarini ko'radi", async () => {
+      await service.listClubs({}, makeActor({ role: UserRole.MUASSASA_ADMIN, schoolId: "inst-1" }));
+      expect(whereOf().AND).toEqual([{ institutionId: { in: ["inst-1"] } }]);
+    });
+
+    it("muassasasi yo'q direktor hech narsa ko'rmaydi", async () => {
+      await service.listClubs({}, makeActor({ role: UserRole.MUASSASA_ADMIN }));
+      expect(whereOf().AND).toEqual([{ institutionId: { in: [] } }]);
+    });
+
+    it("rahbar faqat o'z klubini ko'radi", async () => {
+      await service.listClubs({}, leaderActor);
+      expect(whereOf().AND).toEqual([{ leaderId: "leader-1" }]);
+    });
+
+    it("faolsiz klublar: 'all' tuman ID'si deb qidirilmaydi", async () => {
+      await service.getInactiveClubs("all", 45, superAdminActor);
+      expect(whereOf()).toEqual({ status: "ACTIVE", AND: [{}] });
+    });
+  });
+
+  describe("assertClubReadable", () => {
+    it("begona klub — 404, qidiruv doira bilan ketadi", async () => {
+      mockPrisma.club.findFirst.mockResolvedValue(null);
+      const actor = makeActor({ role: UserRole.MUASSASA_ADMIN, schoolId: "inst-1" });
+      await expect(service.assertClubReadable(actor, "club-9")).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.club.findFirst.mock.calls[0][0].where).toEqual({
+        id: "club-9", AND: [{ institutionId: { in: ["inst-1"] } }],
+      });
+    });
+
+    it("o'z klubi — o'tadi", async () => {
+      mockPrisma.club.findFirst.mockResolvedValue({ id: "club-1" });
+      await expect(service.assertClubReadable(leaderActor, "club-1")).resolves.toBeUndefined();
     });
   });
 
@@ -867,7 +939,16 @@ describe("ClubService", () => {
           name: "Klub B",
           institution: { name: "Maktab 2" },
           debates: [],
+          createdAt: oldDate,
           _count: { members: 5 },
+        },
+        {
+          id: "club-3",
+          name: "Bugun ochilgan klub",
+          institution: { name: "Maktab 3" },
+          debates: [],
+          createdAt: new Date(),
+          _count: { members: 0 },
         },
       ];
       mockPrisma.club.findMany.mockResolvedValue(clubs);

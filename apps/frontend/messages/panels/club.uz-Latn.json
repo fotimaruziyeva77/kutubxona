@@ -79,6 +79,44 @@
       "thDaysWithout": "Debatsiz kunlar",
       "never": "Hech qachon",
       "daysCount": "{count} kun"
+    },
+    "createButton": "Klub yaratish",
+    "addMemberButton": "A'zo qo'shish",
+    "listError": "Klublar ro'yxati yuklanmadi",
+    "listErrorMessage": "Bu klub yo'q degani emas. Qayta urinib ko'ring.",
+    "emptyTitle": "Hali klub yo'q",
+    "emptyCreate": "Birinchi klubni yarating, keyin o'quvchilarni a'zo qiling.",
+    "emptyView": "Klub ochilgach, uning faolligi shu yerda ko'rinadi.",
+    "noMembers": "Klubda hali a'zo yo'q",
+    "pendingConsent": "Ota-ona roziligi kutilmoqda: {names}",
+    "create": {
+      "title": "Yangi klub",
+      "name": "Klub nomi",
+      "namePlaceholder": "Masalan: Jadidlar izidan",
+      "school": "Maktab",
+      "pickSchool": "Maktabni tanlang",
+      "noSchool": "Sizga biriktirilgan maktab topilmadi",
+      "goal": "Yillik maqsad (kitob)",
+      "goalHint": "Har bir a'zo bir yilda o'qiydigan kitoblar soni",
+      "description": "Izoh",
+      "cancel": "Bekor qilish",
+      "submit": "Yaratish",
+      "done": "Klub yaratildi",
+      "error": "Klubni yaratib bo'lmadi"
+    },
+    "addMember": {
+      "title": "Klubga a'zo qo'shish",
+      "student": "O'quvchi",
+      "pickStudent": "O'quvchini tanlang",
+      "noStudents": "Tasdiqlangan o'quvchi yo'q. Avval Arizalar sahifasida o'quvchilarni tasdiqlang.",
+      "loadError": "O'quvchilar ro'yxati yuklanmadi",
+      "parentPhone": "Ota-ona telefoni",
+      "parentHint": "O'quvchi 18 yoshga to'lmagan: ota-ona rozilik bergach klubga qo'shiladi",
+      "cancel": "Bekor qilish",
+      "submit": "Qo'shish",
+      "done": "O'quvchi klubga qo'shildi",
+      "donePending": "Ariza yaratildi, ota-ona roziligi kutilmoqda",
+      "error": "A'zo qo'shib bo'lmadi"
     }
   }
 }

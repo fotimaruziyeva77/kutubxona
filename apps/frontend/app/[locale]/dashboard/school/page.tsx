@@ -9,6 +9,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 // so paths are bare (API = "").
 import { apiClient as axios } from "@/lib/api/client";
 import { ComplianceGauge } from "@/components/charts/ComplianceGauge";
+import { useAuthStore } from "@/store/auth.store";
 import { Icon, ICON_SIZE } from "@/components/ui/icon";
 import {
   DashboardPage,
@@ -132,6 +133,8 @@ function RejectModal({
 
 export default function SchoolDashboardPage() {
   const t = useTranslations("SchoolPanel");
+  const nav = useTranslations("DashboardNav.items");
+  const isSchoolAdmin = useAuthStore((state) => state.user?.role) === "MUASSASA_ADMIN";
   const [selectedInstitutionId, setSelectedInstitutionId] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -188,7 +191,7 @@ export default function SchoolDashboardPage() {
     queryFn: () =>
       axios.get(`${API}/school/institutions/${selectedInstitutionId}/students`, {
         withCredentials: true,
-        params: { class: classFilter || undefined, status: statusFilter || undefined }
+        params: { class: classFilter || undefined, status: statusFilter || undefined, limit: 5000 }
       }).then((r) => r.data),
     enabled: !!selectedInstitutionId && tab === "students"
   });
@@ -300,7 +303,7 @@ export default function SchoolDashboardPage() {
     <DashboardPage>
       <PageHeader
         icon={Icon.school}
-        title={t("title")}
+        title={isSchoolAdmin ? nav("students") : nav("schools")}
         subtitle={t("subtitle")}
         action={
           selectedInstitutionId ? (
@@ -323,7 +326,8 @@ export default function SchoolDashboardPage() {
         </p>
       )}
 
-      {/* Institution selector */}
+      {/* Maktab tanlash — bitta maktab bo'lsa (direktor) tanlovga hojat yo'q */}
+      {institutions && institutions.data?.length !== 1 && (
       <div className="card-surface rounded-2xl p-4">
         <label htmlFor="school-institution-select" className="text-sm font-medium text-slate-700 block mb-2">
           {t("selectSchool")}
@@ -342,8 +346,9 @@ export default function SchoolDashboardPage() {
           ))}
         </select>
       </div>
+      )}
 
-      {!selectedInstitutionId && (
+      {institutions && !selectedInstitutionId && (
         <div className="flex flex-col items-center py-16 text-slate-400">
           <Icon.school aria-hidden="true" size={ICON_SIZE.xl} strokeWidth={1.25} className="text-slate-300" />
           <p className="mt-4">{t("selectSchoolHint")}</p>

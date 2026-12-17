@@ -3,7 +3,7 @@
 import { logoutToHome, isLoggingOut } from "@/lib/logout";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useAuthStore } from "@/store/auth.store";
@@ -16,57 +16,20 @@ import { FcmTokenRegistrar } from "@/components/fcm/FcmTokenRegistrar";
 import { SystemUpdateBanner } from "@/components/admin/SystemUpdateBanner";
 import { LocaleThemeControl } from "@/components/LocaleThemeControl";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import { Icon, ICON_SIZE, type LucideIcon } from "@/components/ui/icon";
+import { Icon, ICON_SIZE } from "@/components/ui/icon";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { EASE_MODAL } from "@/lib/motion";
+import {
+  dashboardPath,
+  getNavGroups,
+  isItemActive,
+  isTabActive,
+  type NavItem,
+} from "@/components/dashboard/nav";
 
-// Plan 04-03 audit-fix FIX F — sidebar entries for the new billing pages.
-// Pre-fix, /dashboard/subscriptions and /dashboard/library/billing pages
-// existed but were orphaned — there was no nav entry, so an admin / library
-// admin had to type the URL by hand. Adding them here makes them discoverable
-// AND role-filtered (the role-filter is shared by the existing visibleItems
-// pipeline below).
-// Rol kodlarini o'zbekcha ko'rinadigan nomga aylantiramiz — sidebar pastida
-// "Profil" o'rniga foydalanuvchi ismi + roli ko'rsatiladi (noaniqlik yo'qoladi).
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super admin",
-  VILOYAT_ADMIN: "Viloyat admin",
-  TUMAN_ADMIN: "Tuman admin",
-  MUASSASA_ADMIN: "Muassasa admin",
-  KUTUBXONACHI: "Kutubxonachi",
-  KLUB_RAHBARI: "Klub rahbari",
-  DOKON_OPERATOR: "Do'kon operatori",
-  BUXGALTER: "Buxgalter",
-  KITOBXON: "Kitobxon",
-};
-
-const NAV_ITEMS: {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  roles: string[];
-}[] = [
-  { href: "",             label: "Bosh panel",        icon: Icon.stats,        roles: ["SUPER_ADMIN", "VILOYAT_ADMIN", "TUMAN_ADMIN"] },
-  { href: "stats",        label: "Statistika",        icon: Icon.trendUp,      roles: ["SUPER_ADMIN", "VILOYAT_ADMIN", "TUMAN_ADMIN"] },
-  { href: "alerts",       label: "Smart alertlar",    icon: Icon.bell,         roles: ["SUPER_ADMIN", "VILOYAT_ADMIN", "TUMAN_ADMIN"] },
-  { href: "muassasa",     label: "Muassasa paneli",   icon: Icon.organization, roles: ["MUASSASA_ADMIN", "KUTUBXONACHI"] },
-  { href: "school",       label: "Maktab paneli",     icon: Icon.school,       roles: ["SUPER_ADMIN", "TUMAN_ADMIN", "MUASSASA_ADMIN"] },
-  { href: "club",         label: "Jadidlar izidan",   icon: Icon.club,         roles: ["SUPER_ADMIN", "TUMAN_ADMIN", "MUASSASA_ADMIN", "KLUB_RAHBARI"] },
-  { href: "libraries",    label: "Kutubxonalar",      icon: Icon.library,      roles: ["SUPER_ADMIN", "TUMAN_ADMIN", "VILOYAT_ADMIN", "MUASSASA_ADMIN", "KUTUBXONACHI"] },
-  { href: "books",        label: "Kitob fondi",       icon: Icon.book,         roles: ["SUPER_ADMIN", "KUTUBXONACHI", "MUASSASA_ADMIN"] },
-  { href: "transactions", label: "Kitob jarayonlari", icon: Icon.refresh,      roles: ["SUPER_ADMIN", "KUTUBXONACHI", "MUASSASA_ADMIN"] },
-  { href: "users/pending",label: "Tasdiqlash",        icon: Icon.pending,      roles: ["SUPER_ADMIN", "MUASSASA_ADMIN", "TUMAN_ADMIN"] },
-  { href: "accounts",     label: "Adminlar",          icon: Icon.readers,      roles: ["SUPER_ADMIN"] },
-  { href: "ai",           label: "AI tizimi",         icon: Icon.sparkle,      roles: ["SUPER_ADMIN", "VILOYAT_ADMIN", "TUMAN_ADMIN"] },
-  { href: "demo-requests",label: "Demo so'rovlar",    icon: Icon.checklist,    roles: ["SUPER_ADMIN"] },
-  { href: "family",       label: "Oila reytingi",     icon: Icon.family,       roles: ["SUPER_ADMIN", "VILOYAT_ADMIN", "TUMAN_ADMIN"] },
-  { href: "idora",        label: "Idora paneli",      icon: Icon.organization, roles: ["SUPER_ADMIN", "MUASSASA_ADMIN"] },
-  { href: "otm",          label: "OTM paneli",        icon: Icon.university,   roles: ["SUPER_ADMIN", "MUASSASA_ADMIN"] },
-  { href: "buxgalter",    label: "Buxgalter",         icon: Icon.payment,      roles: ["SUPER_ADMIN", "BUXGALTER"] },
-  // Plan 04-03 audit-fix FIX F — new billing-related entries.
-  { href: "subscriptions",label: "Obunalar",          icon: Icon.document,     roles: ["SUPER_ADMIN", "BUXGALTER"] },
-  { href: "library/billing", label: "Hisob",          icon: Icon.payment,      roles: ["MUASSASA_ADMIN"] },
-];
+// Guruhlar shundan ko'p yozuvli menyuda yig'iladigan bo'ladi (super admin);
+// kichik menyu doim to'liq ochiq turadi.
+const COLLAPSE_FROM = 10;
 
 // Faqat shu (xodim/admin) rollar admin dashboardida ishlaydi. KITOBXON
 // (oddiy kitobxon/o'quvchi) va DOKON_OPERATOR bu yerga TEGISHLI EMAS — ular
@@ -89,6 +52,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { user, isAuthenticated, accessToken } = useAuthStore();
   const role = user?.role ?? "";
+  const t = useTranslations("DashboardNav");
 
   const handleLogout = async () => {
     await logoutToHome(locale);
@@ -103,6 +67,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   // Mobil sidebar (drawer) holati — kichik ekranda hamburger bilan ochiladi.
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Foydalanuvchi qo'lda ochgan/yopgan menyu guruhlari (kalit → ochiqmi).
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
   useEffect(() => {
     setHydrated(true);
   }, []);
@@ -150,38 +116,18 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     }
   }, [hydrated, isAuthenticated, accessToken, role, locale, pathname, router]);
 
-  // C11 nav fix: rol hali yo'q (anonim yoki profil yuklanmagan) bo'lsa HECH
-  // QANDAY admin havola ko'rsatilmaydi. Avvalgi `!role || ...` sharti rol
-  // bo'sh bo'lganda BARCHA havolalarni ochib yuborar edi.
-  // MUASSASA_ADMIN — muassasa turiga xos panellar (Maktab/OTM/Idora) FAQAT o'z
-  // turiga mos bo'lganda ko'rinadi (maktab admini Idora/OTM panellarini umuman
-  // ko'rmaydi). institutionType /users/me'dan keladi. Super/tuman/viloyat
-  // adminlar bu filtрдан ta'sirlanmaydi (ular barcha turlarni nazorat qiladi).
-  const institutionType = user?.institutionType ?? null;
-  const TYPE_PANEL: Record<string, string> = {
-    school: "MAKTAB",
-    otm: "OTM",
-    idora: "IDORA",
-  };
-  const visibleItems = role
-    ? NAV_ITEMS.filter((item) => {
-        if (!(item.roles.includes(role) || role === "SUPER_ADMIN")) return false;
-        if (role === "MUASSASA_ADMIN") {
-          const requiredType = TYPE_PANEL[item.href];
-          // Tur aniqlangan bo'lsa va mos kelmasa — yashir. Aniqlanmagan bo'lsa
-          // (institutionType null) hech narsani yashirmaymiz (xavfsiz fallback).
-          if (requiredType && institutionType && requiredType !== institutionType) {
-            return false;
-          }
-        }
-        return true;
-      })
-    : [];
+  // Rol hali yo'q (anonim yoki profil yuklanmagan) bo'lsa menyu bo'sh qoladi.
+  // MUASSASA_ADMIN menyusi muassasa turiga mos quriladi (/users/me →
+  // institutionType): maktab direktori idora/OTM bo'limlarini ko'rmaydi.
+  const path = dashboardPath(pathname);
+  const groups = getNavGroups(role, user?.institutionType ?? null);
+  const activeItem = groups.flatMap((g) => g.items).find((item) => isItemActive(item, path));
+  const collapsible = groups.reduce((n, g) => n + g.items.length, 0) >= COLLAPSE_FROM;
 
   if (!hydrated || !isAuthenticated) {
     return (
       <div className="min-h-screen bg-surface-muted flex items-center justify-center">
-        <p className="text-sm text-slate-400">Yuklanmoqda...</p>
+        <p className="text-sm text-slate-400">{t("loading")}</p>
       </div>
     );
   }
@@ -191,7 +137,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   if (role && !DASHBOARD_ROLES.includes(role)) {
     return (
       <div className="min-h-screen bg-surface-muted flex items-center justify-center">
-        <p className="text-sm text-slate-400">Yo'naltirilmoqda…</p>
+        <p className="text-sm text-slate-400">{t("redirecting")}</p>
       </div>
     );
   }
@@ -227,63 +173,69 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <Link href={`/${locale}`} onClick={() => setSidebarOpen(false)} className="flex items-center gap-2.5">
               <LogoMark size={28} className="shrink-0" />
               <Wordmark className="text-base" />
-              <span className="text-xs font-medium text-slate-400">admin</span>
+              <span className="text-xs font-medium text-slate-400">{t("adminTag")}</span>
             </Link>
             <button
               onClick={() => setSidebarOpen(false)}
-              aria-label="Yopish"
+              aria-label={t("close")}
               className="md:hidden p-1 text-slate-400 hover:text-slate-700"
             >
               <Icon.close aria-hidden="true" size={ICON_SIZE.md} />
             </button>
           </div>
 
-          <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
-            {visibleItems.map((item) => {
-              const href = `/${locale}/dashboard${item.href ? `/${item.href}` : ""}`;
-              const active = item.href
-                ? pathname.includes(`/dashboard/${item.href}`)
-                : pathname.endsWith("/dashboard");
-              const ItemIcon = item.icon;
-              return (
-                <Link
+          <nav aria-label={t("menu")} className="flex-1 space-y-3 overflow-y-auto p-3">
+            {groups.map((group, index) => {
+              const links = group.items.map((item) => (
+                <NavLink
                   key={item.href}
-                  href={href}
-                  onClick={() => setSidebarOpen(false)}
-                  aria-current={active ? "page" : undefined}
-                  className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                    active
-                      ? "text-brand-700"
-                      : "text-slate-600 hover:bg-surface-muted hover:text-slate-900"
-                  }`}
-                >
-                  {/* Faol fon ALOHIDA qatlam va `layoutId` bilan — shu sabab
-                      bo'limlar orasida o'tganda indikator sakramasdan siljiydi
-                      (shared layout animation). Gradient + shadow o'rniga
-                      yumshoq fon: yon panel kontentni bosmasligi kerak. */}
-                  {active && (
-                    <motion.span
-                      layoutId={reduce ? undefined : "nav-active"}
-                      transition={EASE_MODAL}
+                  item={item}
+                  label={t(`items.${item.key}`)}
+                  href={`/${locale}/dashboard${item.href ? `/${item.href}` : ""}`}
+                  active={item === activeItem}
+                  animate={!reduce}
+                  onNavigate={() => setSidebarOpen(false)}
+                />
+              ));
+              if (!group.key) return <div key="main" className="space-y-0.5">{links}</div>;
+              const key = group.key;
+              const title = t(`groups.${key}`);
+              if (!collapsible) {
+                return (
+                  <div key={key} className="space-y-0.5">
+                    <p className="px-3 pb-1 text-xs font-medium text-slate-400">{title}</p>
+                    {links}
+                  </div>
+                );
+              }
+              // Joriy sahifa guruhi va birinchi ikki guruh ochiq turadi;
+              // qo'lda bosilsa — foydalanuvchi tanlovi ustun.
+              const hasActive = activeItem ? group.items.includes(activeItem) : false;
+              const open = groupOpen[key] ?? (hasActive || index < 2);
+              return (
+                <div key={key}>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setGroupOpen((prev) => ({ ...prev, [key]: !open }))}
+                    className="flex min-h-9 w-full items-center justify-between rounded-lg px-3 text-xs font-medium text-slate-500 transition-colors hover:bg-surface-muted hover:text-slate-800"
+                  >
+                    {title}
+                    <Icon.next
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-lg bg-blue-50"
+                      size={ICON_SIZE.xs}
+                      className={`transition-transform ${open ? "rotate-90" : ""}`}
                     />
-                  )}
-                  <ItemIcon
-                    aria-hidden="true"
-                    size={ICON_SIZE.md}
-                    strokeWidth={active ? 2.2 : 1.75}
-                    className="relative shrink-0"
-                  />
-                  <span className="relative truncate">{item.label}</span>
-                </Link>
+                  </button>
+                  {open && <div className="mt-0.5 space-y-0.5">{links}</div>}
+                </div>
               );
             })}
           </nav>
 
           <div className="p-3 border-t border-line">
             <Link
-              href={`/${locale}/profile`}
+              href={`/${locale}/dashboard/profile`}
               onClick={() => setSidebarOpen(false)}
               className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-slate-500 hover:bg-surface-muted transition"
             >
@@ -292,10 +244,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               </span>
               <span className="flex flex-col min-w-0">
                 <span className="font-semibold text-slate-900 truncate">
-                  {user?.name ?? "Profil"}
+                  {user?.name ?? t("profile")}
                 </span>
                 <span className="text-xs text-slate-400 truncate">
-                  {ROLE_LABELS[role] ?? role ?? "Foydalanuvchi"}
+                  {DASHBOARD_ROLES.includes(role) ? t(`roles.${role}`) : ""}
                 </span>
               </span>
             </Link>
@@ -307,7 +259,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
                 <Icon.logout aria-hidden="true" size={ICON_SIZE.sm} />
               </span>
-              Chiqish
+              {t("logout")}
             </button>
           </div>
         </aside>
@@ -319,7 +271,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <div className="flex items-center gap-3 md:hidden">
               <button
                 onClick={() => setSidebarOpen(true)}
-                aria-label="Menyu"
+                aria-label={t("menu")}
                 className="-ml-1 p-2 text-slate-700 hover:bg-surface-sunken rounded-lg"
               >
                 <Icon.menu aria-hidden="true" size={ICON_SIZE.lg} />
@@ -327,7 +279,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               <Link href={`/${locale}`} className="flex items-center gap-2.5">
                 <LogoMark size={28} className="shrink-0" />
                 <Wordmark className="text-base" />
-                <span className="text-xs font-medium text-slate-400">admin</span>
+                <span className="text-xs font-medium text-slate-400">{t("adminTag")}</span>
               </Link>
             </div>
             {/* Desktopda chap bo'sh — control o'ngga suriladi */}
@@ -335,9 +287,86 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <LocaleThemeControl inline />
           </header>
           {role === "SUPER_ADMIN" && <SystemUpdateBanner />}
-          <main className="flex-1 overflow-x-hidden">{children}</main>
+          {/* <main> ildiz layoutda bor — ikkinchisi skrinriderni chalg'itardi */}
+          <div className="flex-1 overflow-x-hidden">
+            {/* Bo'lim ichidagi sahifalar (masalan O'quvchilar → Arizalar →
+                Jadidlar izidan) — DashboardPage bilan bir xil kenglikda. */}
+            {activeItem?.tabs && (
+              <nav
+                aria-label={t("sectionTabs")}
+                className="mx-auto flex max-w-6xl gap-5 overflow-x-auto border-b border-line px-4 pt-3 sm:px-6"
+              >
+                {activeItem.tabs.map((tab) => {
+                  const active = isTabActive(tab, path);
+                  return (
+                    <Link
+                      key={tab.href}
+                      href={`/${locale}/dashboard/${tab.href}`}
+                      aria-current={active ? "page" : undefined}
+                      className={`-mb-px flex min-h-11 shrink-0 items-center border-b-2 text-sm font-medium transition-colors ${
+                        active
+                          ? "border-brand-600 text-brand-700"
+                          : "border-transparent text-slate-500 hover:text-slate-900"
+                      }`}
+                    >
+                      {t(`items.${tab.key}`)}
+                    </Link>
+                  );
+                })}
+              </nav>
+            )}
+            {children}
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function NavLink({
+  item,
+  label,
+  href,
+  active,
+  animate,
+  onNavigate,
+}: {
+  item: NavItem;
+  label: string;
+  href: string;
+  active: boolean;
+  animate: boolean;
+  onNavigate: () => void;
+}) {
+  const ItemIcon = item.icon;
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+        active
+          ? "text-brand-700"
+          : "text-slate-600 hover:bg-surface-muted hover:text-slate-900"
+      }`}
+    >
+      {/* Faol fon ALOHIDA qatlam va `layoutId` bilan — bo'limlar orasida
+          o'tganda indikator sakramasdan siljiydi. */}
+      {active && (
+        <motion.span
+          layoutId={animate ? "nav-active" : undefined}
+          transition={EASE_MODAL}
+          aria-hidden="true"
+          className="absolute inset-0 rounded-lg bg-blue-50"
+        />
+      )}
+      <ItemIcon
+        aria-hidden="true"
+        size={ICON_SIZE.md}
+        strokeWidth={active ? 2.2 : 1.75}
+        className="relative shrink-0"
+      />
+      <span className="relative leading-snug">{label}</span>
+    </Link>
   );
 }

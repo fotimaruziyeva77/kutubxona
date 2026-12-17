@@ -21,8 +21,24 @@ import {
   StatCard,
 } from "@/components/dashboard/ui";
 import { FormField, Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { AddMemberModal, CreateClubModal } from "@/components/club/ClubForms";
+import { useAuthStore } from "@/store/auth.store";
 
 const API = "";
+
+type ClubRow = {
+  id: string;
+  name: string;
+  institutionId: string;
+  institution: { name: string } | null;
+  _count: { members: number };
+};
+
+// Backend @Roles bilan bir xil: faolsiz klublar — faqat hudud adminlari,
+// klub yaratish va a'zo qo'shish (o'quvchilar ro'yxati kerak) — pastdagilar.
+const REGION_ROLES = ["SUPER_ADMIN", "VILOYAT_ADMIN", "TUMAN_ADMIN"];
+const CREATOR_ROLES = ["SUPER_ADMIN", "TUMAN_ADMIN", "MUASSASA_ADMIN"];
 
 type ClubMonitoring = {
   club: {
@@ -62,6 +78,11 @@ export default function ClubDashboardPage() {
   const [selectedClubId, setSelectedClubId] = useState<string | null>(null);
   const [tab, setTab] = useState<"monitoring" | "goals" | "debates" | "inactive">("monitoring");
   const [debateForm, setDebateForm] = useState(false);
+  const nav = useTranslations("DashboardNav.items");
+  const role = useAuthStore((state) => state.user?.role) ?? "";
+  const canCreate = CREATOR_ROLES.includes(role);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [newDebate, setNewDebate] = useState({ topic: "", heldAt: "", venue: "", participants: 0, summary: "" });
 
   // Plan 04-01 audit-fix FIX 4: Phase 1 INFRA-02 cookie auth. The old
@@ -71,9 +92,25 @@ export default function ClubDashboardPage() {
   const qc = useQueryClient();
   const axiosCfg = { withCredentials: true } as const;
 
-  const { data: clubs } = useQuery({
+  const {
+    data: clubs,
+    isLoading: clubsLoading,
+    isError: clubsError,
+    refetch: refetchClubs,
+  } = useQuery<{ data: ClubRow[] }>({
     queryKey: ["clubs"],
     queryFn: () => axios.get(`${API}/club?limit=100`, axiosCfg).then((r) => r.data)
+  });
+  const clubList = clubs?.data ?? [];
+  const selectedClub = clubList.find((c) => c.id === selectedClubId);
+
+  // Rozilik kutayotganlar: aks holda qo'shilgan o'quvchi "yo'qolib qoldi"
+  // bo'lib ko'rinardi (monitoring faqat ACTIVE a'zolarni beradi).
+  const { data: waiting = [] } = useQuery<{ id: string; user: { name: string } | null }[]>({
+    queryKey: ["club-pending", selectedClubId],
+    queryFn: () =>
+      axios.get(`${API}/club/${selectedClubId}/members?status=PENDING`, axiosCfg).then((r) => r.data),
+    enabled: !!selectedClubId && tab === "monitoring"
   });
 
   const {
@@ -135,22 +172,79 @@ export default function ClubDashboardPage() {
   // Birinchi klubni avtomatik tanlash — render ichida setState React
   // qoidasiga zid edi, effektga ko'chirildi.
   useEffect(() => {
-    if (clubs?.data?.length > 0 && !selectedClubId) {
-      setSelectedClubId(clubs.data[0].id);
-    }
+    const first = clubs?.data?.[0];
+    if (first && !selectedClubId) setSelectedClubId(first.id);
   }, [clubs, selectedClubId]);
 
   return (
     <DashboardPage>
       <PageHeader
         icon={Icon.club}
-        title={t("title")}
+        title={nav("club")}
         subtitle={t("subtitle")}
+        action={
+          canCreate && clubList.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {selectedClub && (
+                <Button type="button" variant="outline" onClick={() => setAddOpen(true)}>
+                  <Icon.add aria-hidden="true" size={ICON_SIZE.sm} />
+                  {t("addMemberButton")}
+                </Button>
+              )}
+              <Button type="button" onClick={() => setCreateOpen(true)}>
+                <Icon.add aria-hidden="true" size={ICON_SIZE.sm} />
+                {t("createButton")}
+              </Button>
+            </div>
+          ) : undefined
+        }
       />
 
+      <CreateClubModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(id) => {
+          setCreateOpen(false);
+          setTab("monitoring");
+          setSelectedClubId(id);
+        }}
+      />
+      {selectedClub && (
+        <AddMemberModal
+          open={addOpen}
+          onClose={() => setAddOpen(false)}
+          clubId={selectedClub.id}
+          institutionId={selectedClub.institutionId}
+        />
+      )}
+
+      {clubsLoading ? (
+        <div className="flex justify-center py-12 text-brand-600">
+          <Spinner size="lg" label={t("monitoring.loading")} />
+        </div>
+      ) : clubsError ? (
+        <ErrorState title={t("listError")} message={t("listErrorMessage")} onRetry={() => refetchClubs()} />
+      ) : clubList.length === 0 ? (
+        <EmptyState
+          icon={Icon.club}
+          title={t("emptyTitle")}
+          description={canCreate ? t("emptyCreate") : t("emptyView")}
+          action={
+            canCreate ? (
+              <Button type="button" onClick={() => setCreateOpen(true)}>
+                <Icon.add aria-hidden="true" size={ICON_SIZE.sm} />
+                {t("createButton")}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+      <>
       {/* Tabs */}
       <div className="flex gap-1 overflow-x-auto bg-surface-sunken p-1 rounded-xl w-fit max-w-full">
-        {(["monitoring", "goals", "debates", "inactive"] as const).map((tabKey) => (
+        {(["monitoring", "goals", "debates", "inactive"] as const)
+          .filter((key) => key !== "inactive" || REGION_ROLES.includes(role))
+          .map((tabKey) => (
           <button
             key={tabKey}
             onClick={() => setTab(tabKey)}
@@ -163,8 +257,8 @@ export default function ClubDashboardPage() {
         ))}
       </div>
 
-      {tab !== "inactive" && (
-        /* Club selector */
+      {tab !== "inactive" && clubList.length > 1 && (
+        /* Klub tanlash — bitta klub bo'lsa tanlovga hojat yo'q */
         <div className="card-surface rounded-2xl p-4">
           <label htmlFor="club-select" className="text-sm font-medium text-slate-700 block mb-2">
             {t("selectClub")}
@@ -176,7 +270,7 @@ export default function ClubDashboardPage() {
             onChange={(e) => setSelectedClubId(e.target.value || null)}
           >
             <option value="">{t("selectClubPlaceholder")}</option>
-            {clubs?.data?.map((c: { id: string; name: string; institution: { name: string }; _count: { members: number } }) => (
+            {clubList.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} — {c.institution?.name} ({t("memberCount", { count: c._count?.members ?? 0 })})
               </option>
@@ -206,6 +300,13 @@ export default function ClubDashboardPage() {
                   <Icon.warning aria-hidden="true" size={ICON_SIZE.md} className="shrink-0" />
                   <span className="text-sm font-medium">{monitoring.alert.message}</span>
                 </div>
+              )}
+
+              {waiting.length > 0 && (
+                <p className="flex items-start gap-2 rounded-xl border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-700">
+                  <Icon.pending aria-hidden="true" size={ICON_SIZE.sm} className="mt-0.5 shrink-0" />
+                  {t("pendingConsent", { names: waiting.map((m) => m.user?.name ?? "—").join(", ") })}
+                </p>
               )}
 
               {/* KPI cards */}
@@ -257,6 +358,11 @@ export default function ClubDashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
+                    {monitoring.members.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-8 text-center text-slate-500">{t("noMembers")}</td>
+                      </tr>
+                    )}
                     {monitoring.members.map((m) => (
                       <tr key={m.id} className="hover:bg-surface-muted">
                         <td className="px-4 py-3">
@@ -595,6 +701,8 @@ export default function ClubDashboardPage() {
             </table>
           )}
         </div>
+      )}
+      </>
       )}
     </DashboardPage>
   );
